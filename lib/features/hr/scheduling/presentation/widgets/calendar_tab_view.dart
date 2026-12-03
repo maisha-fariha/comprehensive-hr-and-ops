@@ -1,3 +1,5 @@
+import '../../../../../core/network/iso_date_range.dart';
+import '../../../../../core/time/tenant_clock.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -19,6 +21,9 @@ class CalendarTabView extends StatelessWidget {
   final CalendarSchedule data;
   final VoidCallback? onPreviousWeek;
   final VoidCallback? onNextWeek;
+
+  /// Web WeekStepper middle button: back to this week.
+  final VoidCallback? onThisWeek;
   final ValueChanged<CalendarDay>? onDaySelected;
 
   /// Opens a shift for editing (web `onOpenShift`); `null` when read-only.
@@ -35,6 +40,7 @@ class CalendarTabView extends StatelessWidget {
     this.holidayOf,
     this.onPreviousWeek,
     this.onNextWeek,
+    this.onThisWeek,
     this.onDaySelected,
     this.onShiftTap,
     this.leading = const [],
@@ -87,6 +93,22 @@ class CalendarTabView extends StatelessWidget {
                     monthLabel: data.monthLabel,
                     onPrevious: onPreviousWeek,
                     onNext: onNextWeek,
+                    onThisWeek: onThisWeek,
+                    weekOffset: data.days.isEmpty
+                        ? 0
+                        : (DateTime(
+                                    data.days.first.date.year,
+                                    data.days.first.date.month,
+                                    data.days.first.date.day,
+                                  )
+                                      .difference(
+                                        IsoDateRange.startOfWeek(
+                                          TenantClock.now(),
+                                        ),
+                                      )
+                                      .inDays /
+                                  7)
+                              .round(),
                   ),
                   SizedBox(height: ResponsiveHelper.getResponsiveHeight(context, 16)),
                   _WeekStrip(
@@ -147,12 +169,26 @@ class _MonthHeader extends StatelessWidget {
   final String monthLabel;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
+  final VoidCallback? onThisWeek;
+  final int weekOffset;
 
   const _MonthHeader({
     required this.monthLabel,
     this.onPrevious,
     this.onNext,
+    this.onThisWeek,
+    this.weekOffset = 0,
   });
+
+  /// Web `WeekStepper` label.
+  String get _stepLabel => switch (weekOffset) {
+        0 => 'This week',
+        -1 => 'Last week',
+        1 => 'Next week',
+        final n when n < 0 && n >= -4 => '${-n} weeks ago',
+        final n when n > 0 && n <= 4 => 'In $n weeks',
+        _ => weekOffset < 0 ? '${-weekOffset} weeks ago' : 'In $weekOffset weeks',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +219,40 @@ class _MonthHeader extends StatelessWidget {
               rotated: true,
               onTap: onPrevious,
             ),
-            SizedBox(width: ResponsiveHelper.getResponsiveWidth(context, 8)),
+            SizedBox(width: ResponsiveHelper.getResponsiveWidth(context, 6)),
+            // Web WeekStepper: the middle button names the week and jumps
+            // back to this week.
+            InkWell(
+              key: const ValueKey('week-stepper-today'),
+              borderRadius: BorderRadius.circular(
+                ResponsiveHelper.getResponsiveRadius(context, 12),
+              ),
+              onTap: weekOffset == 0 ? null : onThisWeek,
+              child: Container(
+                height: buttonSize,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceWhite,
+                  borderRadius: BorderRadius.circular(
+                    ResponsiveHelper.getResponsiveRadius(context, 12),
+                  ),
+                  border: Border.all(color: AppColors.cardBorder, width: 1),
+                ),
+                child: Text(
+                  _stepLabel,
+                  style: TextStyle(
+                    fontFamily: 'Outfit',
+                    fontWeight: FontWeight.w600,
+                    fontSize: ResponsiveHelper.getResponsiveFontSize(context, 12.5),
+                    color: weekOffset == 0
+                        ? AppColors.textHeading
+                        : AppColors.secondaryTeal,
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(width: ResponsiveHelper.getResponsiveWidth(context, 6)),
             _MonthNavButton(
               size: buttonSize,
               rotated: false,

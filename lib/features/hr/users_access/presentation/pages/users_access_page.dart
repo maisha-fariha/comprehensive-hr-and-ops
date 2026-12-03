@@ -44,7 +44,7 @@ class _UsersAccessPageState extends State<UsersAccessPage>
   bool _loadingPeople = false;
   String? _peopleError;
   String _peopleQuery = '';
-  String _typeFilter = 'all'; // all | employee | family | no_login
+  String _typeFilter = 'all'; // all | employee | family | no_login | never_signed_in
   String? _roleCodeFilter;
   String? _statusFilter; // null | active | inactive | invited
   String? _residenceIdFilter;
@@ -136,7 +136,12 @@ class _UsersAccessPageState extends State<UsersAccessPage>
         'family' => 'family',
         _ => null,
       },
-      hasLogin: _typeFilter == 'no_login' ? false : null,
+      hasLogin: switch (_typeFilter) {
+        'no_login' => false,
+        // Web: logins only, then kept to those never signed in.
+        'never_signed_in' => true,
+        _ => null,
+      },
       roleCode: _roleCodeFilter,
       status: _showDeactivated
           ? null
@@ -148,7 +153,13 @@ class _UsersAccessPageState extends State<UsersAccessPage>
     if (!mounted) return;
     result.when(
       success: (page) => setState(() {
-        _people = page.people;
+        _people = _typeFilter == 'never_signed_in'
+            ? [
+                for (final p in page.people)
+                  if (p.hasLogin && !p.accountDeleted && p.lastLoginAt == null)
+                    p,
+              ]
+            : page.people;
         _summary = page.summary;
         _loadingPeople = false;
       }),
@@ -193,7 +204,13 @@ class _UsersAccessPageState extends State<UsersAccessPage>
       );
       return;
     }
-    final created = await showAddUserOnboardSheet(context, repository: _repo);
+    final created = await showAddUserOnboardSheet(
+      context,
+      repository: _repo,
+      canCreateLogin: _canWriteUsers,
+      canEditPay: _session.can('payroll:write'),
+      canAddDocuments: _session.can('documents:write'),
+    );
     if (created == true && mounted) await _loadPeople();
   }
 
@@ -212,6 +229,8 @@ class _UsersAccessPageState extends State<UsersAccessPage>
       repository: _repo,
       person: person,
       canManageAccess: _canWriteUsers,
+      canEditPay: _session.can('payroll:write'),
+      canCreateStaffRecord: _session.canAny(['staff:create', 'staff:write']),
     );
     if (saved == true && mounted) await _loadPeople();
   }
@@ -706,6 +725,16 @@ class _UsersAccessPageState extends State<UsersAccessPage>
     );
   }
 
+  /// Opens the directory filtered like the web stat-card links.
+  void _showList({required String type, String? status}) {
+    setState(() {
+      _typeFilter = type;
+      _statusFilter = status;
+      _showDeactivated = false;
+    });
+    _loadPeople();
+  }
+
   Widget _usersPane() {
     if (_loadingPeople && _people.isEmpty) {
       return const Center(child: CircularProgressIndicator());
@@ -736,10 +765,27 @@ class _UsersAccessPageState extends State<UsersAccessPage>
           crossAxisSpacing: 8,
           childAspectRatio: 1.7,
           children: [
-            _MetricChip(label: 'Total people', value: '${s.people}'),
-            _MetricChip(label: 'Active accounts', value: '${s.active}'),
-            _MetricChip(label: 'Pending invitations', value: '${s.invited}'),
-            _MetricChip(label: 'Never signed in', value: '${s.neverSignedIn}'),
+            // Web: each card opens its filtered list.
+            _MetricChip(
+              label: 'Total people',
+              value: '${s.people}',
+              onTap: () => _showList(type: 'all'),
+            ),
+            _MetricChip(
+              label: 'Active accounts',
+              value: '${s.active}',
+              onTap: () => _showList(type: 'all', status: 'active'),
+            ),
+            _MetricChip(
+              label: 'Pending invitations',
+              value: '${s.invited}',
+              onTap: () => _showList(type: 'all', status: 'invited'),
+            ),
+            _MetricChip(
+              label: 'Never signed in',
+              value: '${s.neverSignedIn}',
+              onTap: () => _showList(type: 'never_signed_in'),
+            ),
           ],
         ),
         if (s.neverSignedIn > 0 || unlinked > 0) ...[
@@ -747,10 +793,7 @@ class _UsersAccessPageState extends State<UsersAccessPage>
           _WorthALookCard(
             neverSignedIn: s.neverSignedIn,
             unlinkedToStaff: unlinked,
-            onShowNoLogin: () {
-              setState(() => _typeFilter = 'no_login');
-              _loadPeople();
-            },
+            onShowNeverSignedIn: () => _showList(type: 'never_signed_in'),
           ),
         ],
         const SizedBox(height: 12),
@@ -763,6 +806,9 @@ class _UsersAccessPageState extends State<UsersAccessPage>
                 ('employee', 'Employees', s.employees),
                 ('family', 'Family', s.family),
                 ('no_login', 'No login', s.withoutLogin),
+                // Web shows this tab only while it has people (or is open).
+                if (s.neverSignedIn > 0 || _typeFilter == 'never_signed_in')
+                  ('never_signed_in', 'Never signed in', s.neverSignedIn),
               ])
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
@@ -912,6 +958,7 @@ class _UsersAccessPageState extends State<UsersAccessPage>
             const SizedBox(width: 8),
             Expanded(
               child: DropdownButtonFormField<String?>(
+                key: ValueKey('status-filter-$_statusFilter'),
                 initialValue: _statusFilter,
                 isExpanded: true,
                 decoration: _filterFieldDecoration('Status'),
@@ -1053,12 +1100,13 @@ class _UsersAccessPageState extends State<UsersAccessPage>
 class _MetricChip extends StatelessWidget {
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
-  const _MetricChip({required this.label, required this.value});
+  const _MetricChip({required this.label, required this.value, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final card = Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
@@ -1101,6 +1149,16 @@ class _MetricChip extends StatelessWidget {
         ],
       ),
     );
+    if (onTap == null) return card;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: ValueKey('users-stat-$label'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: card,
+      ),
+    );
   }
 }
 
@@ -1108,12 +1166,12 @@ class _MetricChip extends StatelessWidget {
 class _WorthALookCard extends StatelessWidget {
   final int neverSignedIn;
   final int unlinkedToStaff;
-  final VoidCallback onShowNoLogin;
+  final VoidCallback onShowNeverSignedIn;
 
   const _WorthALookCard({
     required this.neverSignedIn,
     required this.unlinkedToStaff,
-    required this.onShowNoLogin,
+    required this.onShowNeverSignedIn,
   });
 
   @override
@@ -1184,7 +1242,7 @@ class _WorthALookCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: onShowNoLogin,
+                onPressed: onShowNeverSignedIn,
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.secondaryTeal,
                   padding: EdgeInsets.zero,
@@ -1192,7 +1250,7 @@ class _WorthALookCard extends StatelessWidget {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: const Text(
-                  'Show people with no login',
+                  'Show accounts never signed into',
                   style: TextStyle(
                     fontFamily: 'Outfit',
                     fontWeight: FontWeight.w600,

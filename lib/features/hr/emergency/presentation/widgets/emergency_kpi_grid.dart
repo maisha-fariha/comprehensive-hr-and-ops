@@ -8,7 +8,13 @@ import '../../domain/entities/emergency_alert.dart';
 class EmergencyKpiGrid extends StatelessWidget {
   final EmergencyStats stats;
 
-  const EmergencyKpiGrid({super.key, required this.stats});
+  /// Web: each card opens the alerts with that status.
+  final ValueChanged<String>? onStatus;
+
+  const EmergencyKpiGrid({super.key, required this.stats, this.onStatus});
+
+  VoidCallback? _go(String status) =>
+      onStatus == null ? null : () => onStatus!(status);
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +31,7 @@ class EmergencyKpiGrid extends StatelessWidget {
         row(
           _Tile(
             key: const ValueKey('emergency-kpi-active'),
+            onTap: _go('active'),
             icon: Icons.crisis_alert_rounded,
             tone: AppColors.criticalRed,
             toneBackground: AppColors.criticalBackgroundSoft,
@@ -34,6 +41,7 @@ class EmergencyKpiGrid extends StatelessWidget {
           ),
           _Tile(
             key: const ValueKey('emergency-kpi-awaiting'),
+            onTap: _go('acknowledged'),
             icon: Icons.schedule_rounded,
             tone: AppColors.urgentAmber,
             toneBackground: AppColors.urgentBackground,
@@ -46,6 +54,7 @@ class EmergencyKpiGrid extends StatelessWidget {
         row(
           _Tile(
             key: const ValueKey('emergency-kpi-in-progress'),
+            onTap: _go('in_progress'),
             icon: Icons.warning_amber_rounded,
             tone: AppColors.infoBlue,
             toneBackground: AppColors.infoBackground,
@@ -55,6 +64,7 @@ class EmergencyKpiGrid extends StatelessWidget {
           ),
           _Tile(
             key: const ValueKey('emergency-kpi-resolved'),
+            onTap: _go('resolved'),
             icon: Icons.check_circle_outline_rounded,
             tone: AppColors.secondaryTeal,
             toneBackground: AppColors.quickActionCreateShiftBg,
@@ -70,6 +80,7 @@ class EmergencyKpiGrid extends StatelessWidget {
 
 class _Tile extends StatelessWidget {
   final IconData icon;
+  final VoidCallback? onTap;
   final Color tone;
   final Color toneBackground;
   final int value;
@@ -78,6 +89,7 @@ class _Tile extends StatelessWidget {
 
   const _Tile({
     super.key,
+    this.onTap,
     required this.icon,
     required this.tone,
     required this.toneBackground,
@@ -94,7 +106,7 @@ class _Tile extends StatelessWidget {
           fontSize: ResponsiveHelper.getResponsiveFontSize(context, size),
           color: color,
         );
-    return Container(
+    final tile = Container(
       padding: ResponsiveHelper.getResponsivePadding(context, all: 14),
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
@@ -133,6 +145,15 @@ class _Tile extends StatelessWidget {
           SizedBox(height: ResponsiveHelper.getResponsiveHeight(context, 3)),
           Text(caption, style: text(12, FontWeight.w400, AppColors.textMuted)),
         ],
+      ),
+    );
+    if (onTap == null) return tile;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: tile,
       ),
     );
   }

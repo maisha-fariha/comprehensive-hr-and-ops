@@ -52,6 +52,10 @@ class SchedulingRepositoryImpl implements SchedulingRepository {
     final month = monthOf ?? DateTime(anchor.year, anchor.month, 1);
     final monthStart = DateTime(month.year, month.month, 1);
     final monthEnd = DateTime(month.year, month.month + 1, 0);
+    // Web Month grid also shows the leading / trailing days of the
+    // neighbouring months (Sunday-first rows), so fetch the whole grid.
+    final gridStart = monthStart.subtract(Duration(days: monthStart.weekday % 7));
+    final gridEnd = monthEnd.add(Duration(days: 6 - (monthEnd.weekday % 7)));
 
     // All shifts must paginate like Week/Month — a single `limit: 50` page
     // truncated the list vs web (e.g. 50 of 54).
@@ -60,8 +64,8 @@ class SchedulingRepositoryImpl implements SchedulingRepository {
       path: ApiEndpoints.shifts,
       query: {
         if (span != ScheduleSpan.list) ...{
-          'from': span == ScheduleSpan.month ? _ymd(monthStart) : from,
-          'to': span == ScheduleSpan.month ? _ymd(monthEnd) : to,
+          'from': span == ScheduleSpan.month ? _ymd(gridStart) : from,
+          'to': span == ScheduleSpan.month ? _ymd(gridEnd) : to,
         },
         'residenceId': ?scopedResidenceId,
         if (mine) 'mine': true,
@@ -175,8 +179,25 @@ class SchedulingRepositoryImpl implements SchedulingRepository {
         declinedSwapsBody: results[3].value,
         weekOf: anchor,
         selectedDay: selectedDay,
+        // Monthly staff hours count only the active month, not the
+        // neighbouring days shown on the grid.
+        hoursBody: span == ScheduleSpan.month
+            ? [
+                for (final row in week)
+                  if (_inMonth(row, monthStart, monthEnd)) row,
+              ]
+            : null,
       ),
     );
+  }
+
+  static bool _inMonth(dynamic row, DateTime monthStart, DateTime monthEnd) {
+    if (row is! Map) return false;
+    final starts = JsonCodec.dateTime(row['startsAt']);
+    if (starts == null) return false;
+    final wall = TenantClock.wallOf(starts);
+    final day = DateTime(wall.year, wall.month, wall.day);
+    return !day.isBefore(monthStart) && !day.isAfter(monthEnd);
   }
 
   /// Client-side guard so filters still apply when the API ignores the

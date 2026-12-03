@@ -26,6 +26,22 @@ class IncidentsController extends BaseController<IncidentsBoard> {
   /// Web "Reported by Me" scope (`reporter=me`).
   final RxBool reportedByMe = false.obs;
 
+  /// Web tabs: `all` (Active), `mine` (Reported by Me), `closed`.
+  final RxString tab = 'all'.obs;
+
+  void setTab(String value) {
+    if (tab.value == value) return;
+    tab.value = value;
+    reportedByMe.value = value == 'mine';
+    // The status filter only narrows the active lists (web).
+    if (value == 'closed' &&
+        statusFilter.value != null &&
+        statusFilter.value != IncidentListStatus.closed) {
+      statusFilter.value = null;
+    }
+    loadBoard();
+  }
+
   /// Web Any Status dropdown (`open` / `investigating` / `closed`).
   final Rxn<IncidentListStatus> statusFilter = Rxn<IncidentListStatus>();
   final Rxn<IncidentSeverity> severityFilter = Rxn<IncidentSeverity>();
@@ -113,6 +129,20 @@ class IncidentsController extends BaseController<IncidentsBoard> {
   void setReportedByMe(bool value) {
     if (reportedByMe.value == value) return;
     reportedByMe.value = value;
+    if (value) {
+      tab.value = 'mine';
+    } else if (tab.value == 'mine') {
+      tab.value = 'all';
+    }
+    loadBoard();
+  }
+
+  /// Web stat cards: Open / Investigating filter the Active tab.
+  void showActiveStatus(IncidentListStatus status) {
+    // Web links to `?status=…`, which lands on the Active tab.
+    tab.value = 'all';
+    reportedByMe.value = false;
+    statusFilter.value = status;
     loadBoard();
   }
 

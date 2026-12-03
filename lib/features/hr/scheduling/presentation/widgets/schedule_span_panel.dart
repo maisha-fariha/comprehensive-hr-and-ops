@@ -193,12 +193,16 @@ class ScheduleMonthView extends StatelessWidget {
   /// Web cell "+" button: Add New Shift straight away (writers only).
   final ValueChanged<DateTime>? onDayAdd;
 
+  /// Shown above the Week / Month / All shifts switch (web stat cards).
+  final Widget? header;
+
   const ScheduleMonthView({
     super.key,
     required this.controller,
     required this.shifts,
     this.onDayTap,
     this.onDayAdd,
+    this.header,
   });
 
   // Observe holidays/month here: this build runs outside the page's Obx.
@@ -234,16 +238,16 @@ class ScheduleMonthView extends StatelessWidget {
     Widget cell(DateTime date) {
       final inMonth = date.month == month.month;
       final isToday = date == todayDay;
-      final dayShifts = inMonth ? shiftsOn(date) : const <CalendarShift>[];
+      // Web: the neighbouring months' edge days show their shifts too.
+      final dayShifts = shiftsOn(date);
       final open = dayShifts.where((s) => s.apiStatus == 'open').length;
       final holiday = controller.holidayName(date);
       return InkWell(
-        onTap: !inMonth
-            ? null
-            : onDayTap == null
+        // Web: every cell opens its day, the neighbouring months' too.
+        onTap: onDayTap == null
             ? (dayShifts.isEmpty ? null : () => controller.openWeekOf(date))
             : () => onDayTap!(date),
-        onLongPress: inMonth && onDayAdd != null ? () => onDayAdd!(date) : null,
+        onLongPress: onDayAdd != null ? () => onDayAdd!(date) : null,
         child: Container(
           padding: const EdgeInsets.fromLTRB(5, 4, 4, 4),
           decoration: BoxDecoration(
@@ -251,6 +255,10 @@ class ScheduleMonthView extends StatelessWidget {
                 ? AppColors.secondaryTeal.withValues(alpha: 0.08)
                 : holiday != null
                 ? AppColors.urgentBackgroundSoft
+                : dayShifts.isNotEmpty
+                ? AppColors.infoBackground.withValues(alpha: 0.55)
+                : !inMonth
+                ? AppColors.dividerLight.withValues(alpha: 0.5)
                 : null,
             border: Border.all(color: AppColors.cardBorder, width: 0.5),
           ),
@@ -269,10 +277,10 @@ class ScheduleMonthView extends StatelessWidget {
                       ? AppColors.secondaryTeal
                       : inMonth
                       ? AppColors.textPrimary
-                      : AppColors.textSecondary.withValues(alpha: 0.45),
+                      : AppColors.textSecondary.withValues(alpha: 0.75),
                 ),
               ),
-                  if (inMonth && onDayAdd != null)
+                  if (onDayAdd != null)
                     GestureDetector(
                       key: ValueKey('month-cell-add-${date.day}'),
                       behavior: HitTestBehavior.opaque,
@@ -295,8 +303,8 @@ class ScheduleMonthView extends StatelessWidget {
                 const Spacer(),
                 _MonthPill(
                   '${dayShifts.length}',
-                  AppColors.dividerLight,
-                  AppColors.textSecondary,
+                  AppColors.infoBackground,
+                  AppColors.infoBlue,
                 ),
                 if (open > 0)
                   _MonthPill(
@@ -315,6 +323,7 @@ class ScheduleMonthView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 24),
       children: [
+        ?header,
         ScheduleSpanSwitch(
           selected: ScheduleSpan.month,
           onSelected: controller.selectSpan,
@@ -473,6 +482,44 @@ class _MonthPill extends StatelessWidget {
   }
 }
 
+/// Web stat cards above every Scheduling view: Shifts with nobody on,
+/// Covered, Open for bidding — always for the week being looked at.
+class ScheduleCoverageSection extends StatelessWidget {
+  final SchedulingController controller;
+  final WeekShiftCoverage coverage;
+  final List<CalendarShift> shifts;
+  final ValueChanged<String>? onOpenShift;
+
+  const ScheduleCoverageSection({
+    super.key,
+    required this.controller,
+    required this.coverage,
+    required this.shifts,
+    this.onOpenShift,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: _CoverageCards(
+          coverage: coverage,
+          shifts: _thisWeek(shifts, controller.weekOf.value),
+          onOpenShift: onOpenShift,
+        ),
+      );
+}
+
+List<CalendarShift> _thisWeek(List<CalendarShift> shifts, DateTime weekOf) {
+  final start = IsoDateRange.startOfWeek(weekOf);
+  final end = start.add(const Duration(days: 7));
+  return [
+    for (final s in shifts)
+      // `startsAt` is already the organisation's wall time.
+      if (s.startsAt case final at?)
+        if (!at.isBefore(start) && at.isBefore(end)) s,
+  ];
+}
+
 class ScheduleAllShiftsView extends StatelessWidget {
   final SchedulingController controller;
   final List<CalendarShift> shifts;
@@ -495,7 +542,13 @@ class ScheduleAllShiftsView extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: _CoverageCards(coverage: coverage),
+          // The cards count this week's shifts (web `tC`), so their lists
+          // must too — All shifts can hold every date.
+          child: _CoverageCards(
+            coverage: coverage,
+            shifts: _thisWeek(shifts, controller.weekOf.value),
+            onOpenShift: onOpenShift,
+          ),
         ),
         ScheduleSpanSwitch(
           selected: ScheduleSpan.list,
@@ -540,14 +593,218 @@ class ScheduleAllShiftsView extends StatelessWidget {
 
 class _CoverageCards extends StatelessWidget {
   final WeekShiftCoverage coverage;
+  final List<CalendarShift> shifts;
+  final ValueChanged<String>? onOpenShift;
 
-  const _CoverageCards({required this.coverage});
+  const _CoverageCards({
+    required this.coverage,
+    this.shifts = const [],
+    this.onOpenShift,
+  });
+
+  static bool _unstaffed(CalendarShift s) =>
+      s.filled <= 0 && s.staffIds.isEmpty;
+
+  /// Web "Shifts with nobody on" / "Open for bidding" list.
+  void _showShifts(BuildContext context, {required bool openOnly}) {
+    final rows = [
+      for (final s in shifts)
+        if (openOnly ? s.apiStatus.toLowerCase() == 'open' : _unstaffed(s)) s,
+    ]..sort((a, b) =>
+        (a.startsAt ?? DateTime(0)).compareTo(b.startsAt ?? DateTime(0)));
+    showAppBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                openOnly ? 'Open for bidding' : 'Shifts with nobody on',
+                style: const TextStyle(
+                  fontFamily: 'Outfit',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textHeading,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                openOnly
+                    ? 'Shifts this week that staff can bid on. Choose one to open it.'
+                    : 'Shifts this week that have no one working them. Choose one to open it.',
+                style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 14),
+              Flexible(
+                child: rows.isEmpty
+                    ? const Text(
+                        'Every shift this week has someone assigned.',
+                        style: TextStyle(color: AppColors.textMuted),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: rows.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (_, i) {
+                          final s = rows[i];
+                          final open = s.apiStatus.toLowerCase() == 'open';
+                          final title = (s.title?.trim().isNotEmpty ?? false)
+                              ? s.title!.trim()
+                              : 'Shift';
+                          return InkWell(
+                            key: ValueKey('coverage-shift-${s.id}'),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: onOpenShift == null
+                                ? null
+                                : () {
+                                    Navigator.of(ctx).pop();
+                                    onOpenShift!(s.id);
+                                  },
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.cardBorder),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          [
+                                            title,
+                                            if (s.residenceName?.isNotEmpty ??
+                                                false)
+                                              s.residenceName!,
+                                          ].join(' · '),
+                                          style: const TextStyle(
+                                            fontFamily: 'Outfit',
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.textHeading,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${WebFormat.date(s.startsAt)} · ${WebFormat.time(s.startsAt)} – ${WebFormat.time(s.endsAt)}',
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            color: AppColors.textMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: open
+                                          ? AppColors.urgentBackgroundSoft
+                                          : AppColors.criticalBackgroundSoft,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      open ? 'Open for bids' : 'Unstaffed',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: open
+                                            ? AppColors.urgentAmber
+                                            : AppColors.criticalRed,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primaryNavy,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Done'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Web popover "How covered is worked out".
+  void _explainCovered(BuildContext context) {
+    final total = shifts.length;
+    final nobody = shifts.where(_unstaffed).length;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('How covered is worked out'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (label, value) in [
+              ('Shifts this week', total),
+              ('With someone working them', total - nobody),
+              ('With nobody on', nobody),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(label)),
+                    Text(
+                      '$value',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 6),
+            const Text(
+              'Covered is the shifts with someone working them, as a share of all shifts this week.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
         _CoverageCard(
+          cardKey: const ValueKey('coverage-unstaffed'),
+          onTap: coverage.unstaffed > 0
+              ? () => _showShifts(context, openOnly: false)
+              : null,
           background: AppColors.criticalBackgroundSoft,
           accent: AppColors.criticalRed,
           title: 'Shifts with nobody on',
@@ -559,6 +816,8 @@ class _CoverageCards extends StatelessWidget {
         _CoverageCard(
           background: AppColors.activeBackground,
           accent: AppColors.activeGreen,
+          cardKey: const ValueKey('coverage-covered'),
+          onTap: shifts.isEmpty ? null : () => _explainCovered(context),
           title: 'Covered',
           description: coverage.coveredDescription,
           value: coverage.coveredValue,
@@ -568,6 +827,10 @@ class _CoverageCards extends StatelessWidget {
         _CoverageCard(
           background: AppColors.urgentBackgroundSoft,
           accent: AppColors.urgentAmber,
+          cardKey: const ValueKey('coverage-open'),
+          onTap: coverage.openShifts > 0
+              ? () => _showShifts(context, openOnly: true)
+              : null,
           title: 'Open for bidding',
           description: coverage.openDescription,
           value: '${coverage.openShifts}',
@@ -585,8 +848,12 @@ class _CoverageCard extends StatelessWidget {
   final String description;
   final String value;
   final String caption;
+  final VoidCallback? onTap;
+  final Key? cardKey;
 
   const _CoverageCard({
+    this.onTap,
+    this.cardKey,
     required this.background,
     required this.accent,
     required this.title,
@@ -597,7 +864,7 @@ class _CoverageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
+    final card = DecoratedBox(
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(14),
@@ -654,6 +921,16 @@ class _CoverageCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+    if (onTap == null) return card;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: cardKey,
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: card,
       ),
     );
   }

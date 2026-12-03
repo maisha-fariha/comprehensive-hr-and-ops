@@ -9,7 +9,13 @@ import '../hr_appointments_labels.dart';
 class HrAppointmentsKpiGrid extends StatelessWidget {
   final HrAppointmentSummary summary;
 
-  const HrAppointmentsKpiGrid({super.key, required this.summary});
+  /// Web links: `tab` and optional `status` of the list to open.
+  final void Function(String tab, String status)? onOpen;
+
+  const HrAppointmentsKpiGrid({super.key, required this.summary, this.onOpen});
+
+  VoidCallback? _go(String tab, [String status = '']) =>
+      onOpen == null ? null : () => onOpen!(tab, status);
 
   @override
   Widget build(BuildContext context) {
@@ -17,6 +23,7 @@ class HrAppointmentsKpiGrid extends StatelessWidget {
     final tiles = [
       _Tile(
         key: const ValueKey('appointments-kpi-pending'),
+        onTap: _go('pending'),
         icon: Icons.pending_actions_rounded,
         tone: HrAppointmentTone.warning,
         value: s.pending,
@@ -26,6 +33,7 @@ class HrAppointmentsKpiGrid extends StatelessWidget {
       ),
       _Tile(
         key: const ValueKey('appointments-kpi-approved-today'),
+        onTap: _go('approved'),
         icon: Icons.check_circle_outline_rounded,
         tone: HrAppointmentTone.success,
         value: s.approvedToday,
@@ -34,6 +42,7 @@ class HrAppointmentsKpiGrid extends StatelessWidget {
       ),
       _Tile(
         key: const ValueKey('appointments-kpi-external'),
+        onTap: _go('external'),
         icon: Icons.directions_car_outlined,
         tone: HrAppointmentTone.secondary,
         value: s.upcomingExternal,
@@ -42,6 +51,7 @@ class HrAppointmentsKpiGrid extends StatelessWidget {
       ),
       _Tile(
         key: const ValueKey('appointments-kpi-family'),
+        onTap: _go('family'),
         icon: Icons.event_available_rounded,
         tone: HrAppointmentTone.purple,
         value: s.upcomingVisits,
@@ -58,6 +68,7 @@ class HrAppointmentsKpiGrid extends StatelessWidget {
       ),
       _Tile(
         key: const ValueKey('appointments-kpi-completed'),
+        onTap: _go('all', 'completed'),
         icon: Icons.event_available_rounded,
         tone: HrAppointmentTone.success,
         value: s.completed,
@@ -88,6 +99,7 @@ class HrAppointmentsKpiGrid extends StatelessWidget {
 
 class _Tile extends StatelessWidget {
   final IconData icon;
+  final VoidCallback? onTap;
   final HrAppointmentTone tone;
   final int value;
   final String label;
@@ -96,6 +108,7 @@ class _Tile extends StatelessWidget {
 
   const _Tile({
     super.key,
+    this.onTap,
     required this.icon,
     required this.tone,
     required this.value,
@@ -112,7 +125,7 @@ class _Tile extends StatelessWidget {
           fontSize: ResponsiveHelper.getResponsiveFontSize(context, size),
           color: color,
         );
-    return Container(
+    final tile = Container(
       padding: ResponsiveHelper.getResponsivePadding(context, all: 14),
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
@@ -147,6 +160,15 @@ class _Tile extends StatelessWidget {
                 : text(12, FontWeight.w400, AppColors.textMuted),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return tile;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: tile,
       ),
     );
   }

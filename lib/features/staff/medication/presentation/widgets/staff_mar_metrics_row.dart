@@ -9,7 +9,54 @@ import '../../domain/entities/staff_medication_overview.dart';
 class StaffMarMetricsRow extends StatelessWidget {
   final StaffMedicationOverview overview;
 
-  const StaffMarMetricsRow({super.key, required this.overview});
+  /// Web `onShow`: `scheduled`, `given` or `missed` filter the list in place.
+  final ValueChanged<String>? onShow;
+
+  const StaffMarMetricsRow({super.key, required this.overview, this.onShow});
+
+  /// Web popover "How the compliance rate is worked out".
+  void _explainCompliance(BuildContext context) {
+    final o = overview;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('How the compliance rate is worked out'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (label, value) in [
+              ('Doses scheduled today', '${o.scheduledCount}'),
+              ('Of those, given', '${o.scheduledAdministered ?? '—'}'),
+              ('Missed or overdue', '${o.missedOrOverdueCount}'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(label)),
+                    Text(
+                      value,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 6),
+            const Text(
+              'The rate is the doses that were scheduled today and have been given, as a share of the doses scheduled.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +70,7 @@ class StaffMarMetricsRow extends StatelessWidget {
         value: '${overview.scheduledCount}',
         label: 'Scheduled',
         caption: 'today',
+        onTap: onShow == null ? null : () => onShow!('scheduled'),
       ),
       _Tile(
         key: const ValueKey('mar-kpi-administered'),
@@ -34,6 +82,7 @@ class StaffMarMetricsRow extends StatelessWidget {
             ? '${overview.unscheduledCount} outside a round'
             : 'all on the round',
         captionTone: true,
+        onTap: onShow == null ? null : () => onShow!('given'),
       ),
       _Tile(
         key: const ValueKey('mar-kpi-missed'),
@@ -43,6 +92,7 @@ class StaffMarMetricsRow extends StatelessWidget {
         label: 'Missed',
         caption: 'follow-up',
         captionTone: true,
+        onTap: onShow == null ? null : () => onShow!('missed'),
       ),
       _Tile(
         key: const ValueKey('mar-kpi-compliance'),
@@ -51,6 +101,7 @@ class StaffMarMetricsRow extends StatelessWidget {
         value: compliance == null ? '—' : '${compliance.round()}%',
         label: 'Compliance',
         caption: 'today',
+        onTap: compliance == null ? null : () => _explainCompliance(context),
       ),
     ];
 
@@ -81,8 +132,10 @@ class _Tile extends StatelessWidget {
   final String label;
   final String caption;
   final bool captionTone;
+  final VoidCallback? onTap;
 
   const _Tile({
+    this.onTap,
     super.key,
     required this.icon,
     required this.tone,
@@ -94,7 +147,7 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final tile = Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
@@ -159,6 +212,15 @@ class _Tile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return tile;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: tile,
       ),
     );
   }

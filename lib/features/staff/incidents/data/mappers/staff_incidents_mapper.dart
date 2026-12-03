@@ -784,6 +784,12 @@ abstract final class StaffIncidentsMapper {
           roomLabel: JsonCodec.string(
             json['room'] ?? json['roomNumber'] ?? json['location'],
           ),
+          middleName: JsonCodec.string(json['middleName']),
+          firstName: JsonCodec.string(json['firstName']),
+          lastName: JsonCodec.string(json['lastName']),
+          dateOfBirth: JsonCodec.string(json['dateOfBirth']),
+          gender: JsonCodec.string(json['gender']),
+          careLevel: JsonCodec.string(json['level'] ?? json['careLevel']),
         ),
       );
     }

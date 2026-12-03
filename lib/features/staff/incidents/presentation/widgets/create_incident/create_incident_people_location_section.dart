@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../../../../../../core/constants/app_colors.dart';
 import '../../controllers/incident_creation_controller.dart';
 import 'create_incident_form_fields.dart';
+import '../../../../../hr/incidents/presentation/widgets/incident_client_record_card.dart';
 
 /// Location & People — web create-incident step (BUG_Report011–014).
 class CreateIncidentPeopleLocationSection extends StatelessWidget {
@@ -85,10 +86,23 @@ class CreateIncidentPeopleLocationSection extends StatelessWidget {
               padding: EdgeInsets.only(
                 top: ResponsiveHelper.getResponsiveHeight(context, 8),
               ),
-              child: CreateIncidentDropdownField(
-                value: selected.name,
-                placeholder: 'Related client',
-                onTap: controller.pickResident,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CreateIncidentDropdownField(
+                    value: selected.name,
+                    placeholder: 'Related client',
+                    onTap: controller.pickResident,
+                  ),
+                  IncidentClientRecordCard(
+                    name: selected.recordName,
+                    dateOfBirth: selected.dateOfBirth,
+                    gender: selected.gender,
+                    room: selected.roomLabel,
+                    residence: selected.residenceName,
+                    careLevel: selected.careLevel,
+                  ),
+                ],
               ),
             );
           }),

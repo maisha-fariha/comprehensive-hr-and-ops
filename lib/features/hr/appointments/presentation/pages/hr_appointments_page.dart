@@ -179,7 +179,13 @@ class _HrAppointmentsPageState extends State<HrAppointmentsPage> {
                     _heading(context),
                     const SizedBox(height: 15),
                     if (_c.summary.value case final s?) ...[
-                      HrAppointmentsKpiGrid(summary: s),
+                      HrAppointmentsKpiGrid(
+                        summary: s,
+                        onOpen: (tab, status) {
+                          _c.setTab(tab);
+                          if (status.isNotEmpty) _c.setFilter('status', status);
+                        },
+                      ),
                       const SizedBox(height: 15),
                     ],
                     HrAppointmentsToolbar(

@@ -1,3 +1,4 @@
+import '../../../../../core/time/tenant_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_it/get_it.dart';
@@ -13,6 +14,7 @@ import '../widgets/scheduling_filter_bar.dart';
 import '../widgets/open_shift_bids_sheet.dart';
 import '../widgets/schedule_side_rails.dart';
 import '../widgets/schedule_day_sheet.dart';
+import '../widgets/week_picker_dialog.dart';
 import '../../domain/entities/scheduling_overview.dart';
 import '../widgets/schedule_span_panel.dart';
 import '../widgets/scheduling_top_bar.dart';
@@ -224,12 +226,11 @@ class _SchedulingPageState extends State<SchedulingPage> {
     SchedulingController controller,
   ) async {
     final selected = controller.selectedDay.value;
-    final date = await showDatePicker(
-      context: context,
-      initialDate: selected,
-      firstDate: DateTime(selected.year - 2),
-      lastDate: DateTime(selected.year + 2, 12, 31),
-      helpText: 'Jump to week',
+    // Web week picker: Monday-first, active week as one band.
+    final date = await showWeekPickerDialog(
+      context,
+      selected: selected,
+      holidayOf: controller.holidayName,
     );
     if (date == null) return;
     await controller.jumpToDate(date);
@@ -336,6 +337,14 @@ class _SchedulingPageState extends State<SchedulingPage> {
                       onDayAdd: controller.canWrite
                           ? (date) => _openCreateShift(controller, date: date)
                           : null,
+                      header: ScheduleCoverageSection(
+                      controller: controller,
+                      coverage: overview.weekCoverage,
+                      shifts: overview.calendar.weekShifts,
+                      onOpenShift: controller.canWrite
+                          ? (shiftId) => _openEditShift(controller, shiftId)
+                          : null,
+                    ),
                     ),
                     ScheduleSpan.list => ScheduleAllShiftsView(
                       controller: controller,
@@ -350,12 +359,21 @@ class _SchedulingPageState extends State<SchedulingPage> {
                       holidayOf: controller.holidayName,
                       onPreviousWeek: controller.goToPreviousWeek,
                       onNextWeek: controller.goToNextWeek,
+                      onThisWeek: () => controller.jumpToDate(TenantClock.now()),
                       onDaySelected: (day) =>
                           controller.selectCalendarDay(day.date),
                       onShiftTap: controller.canWrite
                           ? (shift) => _onCalendarShiftTap(controller, shift)
                           : null,
                       leading: [
+                        ScheduleCoverageSection(
+                      controller: controller,
+                      coverage: overview.weekCoverage,
+                      shifts: overview.calendar.weekShifts,
+                      onOpenShift: controller.canWrite
+                          ? (shiftId) => _openEditShift(controller, shiftId)
+                          : null,
+                    ),
                         ScheduleSpanSwitch(
                           selected: ScheduleSpan.week,
                           onSelected: controller.selectSpan,

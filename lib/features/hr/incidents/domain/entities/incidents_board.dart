@@ -56,6 +56,26 @@ class IncidentsClosedSection {
   });
 }
 
+/// Web Incidents stat cards (`GET /incidents/summary`).
+@immutable
+class IncidentsCounts {
+  final int total;
+  final int open;
+  final int investigating;
+  final int closed;
+
+  /// High + critical severity, any status.
+  final int serious;
+
+  const IncidentsCounts({
+    this.total = 0,
+    this.open = 0,
+    this.investigating = 0,
+    this.closed = 0,
+    this.serious = 0,
+  });
+}
+
 /// Aggregate root for everything shown on the Incidents list screen (all 3
 /// tabs), mirroring how `DashboardOverview` aggregates the Dashboard.
 @immutable
@@ -63,10 +83,12 @@ class IncidentsBoard {
   final IncidentsOpenSection open;
   final IncidentsUnderReviewSection underReview;
   final IncidentsClosedSection closed;
+  final IncidentsCounts counts;
 
   const IncidentsBoard({
     required this.open,
     required this.underReview,
     required this.closed,
+    this.counts = const IncidentsCounts(),
   });
 }

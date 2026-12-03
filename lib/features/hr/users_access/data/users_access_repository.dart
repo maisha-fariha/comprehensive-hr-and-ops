@@ -275,6 +275,51 @@ class UsersAccessRepository {
     );
   }
 
+  /// Web `staffService.create` — `POST /staff`. Returns the new staff id.
+  Future<Result<String>> createStaff(Map<String, dynamic> body) async {
+    final result = await _api.post(ApiEndpoints.staff, data: body);
+    return result.when(
+      success: (body) {
+        final id = JsonCodec.stringOr(JsonCodec.unwrapMap(body)['id'], '');
+        if (id.isEmpty) {
+          return Result.failure(
+            const ApiError(message: 'The employee record was not returned.'),
+          );
+        }
+        return Result.success(id);
+      },
+      failure: (error) => Result.failure(error),
+    );
+  }
+
+  /// Web `staffService.replaceResidences` — `PUT /staff/:id/residences`.
+  /// Needs staff:update, not users:write, and is where the primary
+  /// residence is kept.
+  Future<Result<void>> replaceStaffResidences({
+    required String staffId,
+    required List<String> residenceIds,
+    String? primaryResidenceId,
+  }) async {
+    final id = _cleanId(staffId);
+    if (id.isEmpty) {
+      return Result.failure(const ApiError(message: 'Missing staff id.'));
+    }
+    final result = await _api.put(
+      '${ApiEndpoints.staffById(id)}/residences',
+      data: {
+        'residenceIds': residenceIds,
+        if (primaryResidenceId != null &&
+            primaryResidenceId.isNotEmpty &&
+            residenceIds.contains(primaryResidenceId))
+          'primaryResidenceId': primaryResidenceId,
+      },
+    );
+    return result.when(
+      success: (_) => Result.success(null),
+      failure: (error) => Result.failure(error),
+    );
+  }
+
   String _cleanId(String raw) {
     final trimmed = raw.trim();
     if (trimmed.startsWith('staff:')) {

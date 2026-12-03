@@ -17,7 +17,11 @@ class IncidentCirReportSection extends StatelessWidget {
     required this.pdfBusy,
     required this.onPrint,
     required this.onDownload,
+    this.onEmail,
   });
+
+  /// Web "Email report" beside the download buttons.
+  final VoidCallback? onEmail;
 
   @override
   Widget build(BuildContext context) {
@@ -38,29 +42,33 @@ class IncidentCirReportSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Text(
+            'Report form',
+            style: TextStyle(
+              fontFamily: 'Outfit',
+              fontWeight: FontWeight.w700,
+              fontSize: ResponsiveHelper.getResponsiveFontSize(context, 15),
+              color: AppColors.textHeading,
+            ),
+          ),
+          SizedBox(height: ResponsiveHelper.getResponsiveHeight(context, 10)),
+          // Buttons wrap under the title so the title keeps its width.
+          Wrap(
+            spacing: ResponsiveHelper.getResponsiveWidth(context, 8),
+            runSpacing: ResponsiveHelper.getResponsiveHeight(context, 8),
             children: [
-              Expanded(
-                child: Text(
-                  'Report form',
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontWeight: FontWeight.w700,
-                    fontSize:
-                        ResponsiveHelper.getResponsiveFontSize(context, 15),
-                    color: AppColors.textHeading,
-                  ),
+              if (onEmail != null)
+                _PillButton(
+                  label: 'Email',
+                  icon: Icons.mail_outline_rounded,
+                  filled: false,
+                  onTap: onEmail,
                 ),
-              ),
               _PillButton(
                 label: 'Print',
                 icon: Icons.print_outlined,
                 filled: false,
                 onTap: pdfBusy ? null : onPrint,
-              ),
-              SizedBox(
-                width: ResponsiveHelper.getResponsiveWidth(context, 8),
               ),
               _PillButton(
                 label: 'Download PDF',

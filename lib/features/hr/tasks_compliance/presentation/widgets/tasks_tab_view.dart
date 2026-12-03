@@ -133,6 +133,49 @@ class _TasksTabViewState extends State<TasksTabView> {
     });
   }
 
+  /// Web popover "How today's completion is worked out".
+  void _explainCompletion(TasksComplianceOverview overview) {
+    final a = overview.taskAnalytics;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("How today's completion is worked out"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (label, value) in [
+              ('Tasks due today', a.todayDue),
+              ('Completed', a.todayCompleted),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(label)),
+                    Text(
+                      '$value',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 6),
+            const Text(
+              'Completion is the tasks completed today as a share of the tasks due today.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final overview = widget.overview;
@@ -173,7 +216,20 @@ class _TasksTabViewState extends State<TasksTabView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TaskStatsGrid(stats: overview.taskStats),
+        TaskStatsGrid(
+          stats: overview.taskStats,
+          // Web: Today's Completion explains itself; Pending opens the open
+          // tasks. Overdue and Recurring stay plain numbers.
+          onTapOf: (stat) => switch (stat.id) {
+            'today-completion' when overview.taskAnalytics.todayDue > 0 =>
+              () => _explainCompletion(overview),
+            'pending' => () => setState(() {
+                  _segment = TasksListSegment.tasksDue;
+                  _status = 'Pending';
+                }),
+            _ => null,
+          },
+        ),
         SizedBox(height: sectionGap),
         TaskAnalyticsSection(analytics: overview.taskAnalytics),
         SizedBox(height: sectionGap),

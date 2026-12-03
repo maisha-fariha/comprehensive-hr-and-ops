@@ -243,3 +243,280 @@ const _monthNames = [
   'November',
   'December',
 ];
+
+/// Web Day / Week / Month switch.
+class AttendancePeriodModeSwitch extends StatelessWidget {
+  final AttendancePeriodMode value;
+  final ValueChanged<AttendancePeriodMode> onChanged;
+
+  const AttendancePeriodModeSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const modes = [
+      (AttendancePeriodMode.day, 'Day'),
+      (AttendancePeriodMode.week, 'Week'),
+      (AttendancePeriodMode.month, 'Month'),
+    ];
+    return Container(
+      height: ResponsiveHelper.getResponsiveHeight(context, 40),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.dividerLight,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Row(
+        children: [
+          for (final (mode, label) in modes)
+            Expanded(
+              child: InkWell(
+                key: ValueKey('attendance-mode-${mode.name}'),
+                borderRadius: BorderRadius.circular(7),
+                onTap: () => onChanged(mode),
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: value == mode
+                        ? AppColors.surfaceWhite
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    label,
+                    style: _outfit(
+                      context,
+                      12.5,
+                      weight: FontWeight.w600,
+                      color: value == mode
+                          ? AppColors.textHeading
+                          : AppColors.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Web range control: previous / next arrows around the date button.
+class AttendancePeriodStepper extends StatelessWidget {
+  final AttendanceWeek period;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final VoidCallback onPick;
+
+  const AttendancePeriodStepper({
+    super.key,
+    required this.period,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onPick,
+  });
+
+  String get _unit => period.mode.name;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget arrow(String key, IconData icon, String tip, VoidCallback onTap) =>
+        SizedBox(
+          width: ResponsiveHelper.getResponsiveHeight(context, 40),
+          height: ResponsiveHelper.getResponsiveHeight(context, 40),
+          child: OutlinedButton(
+            key: ValueKey(key),
+            onPressed: onTap,
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              side: const BorderSide(color: AppColors.searchBorder),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(9),
+              ),
+            ),
+            child: Tooltip(
+              message: tip,
+              child: Icon(icon, size: 18, color: AppColors.textSecondary),
+            ),
+          ),
+        );
+    return Row(
+      children: [
+        arrow('attendance-period-prev', Icons.chevron_left_rounded,
+            'Previous $_unit', onPrevious),
+        const SizedBox(width: 6),
+        Expanded(
+          child: AttendanceWeekButton(label: period.label, onTap: onPick),
+        ),
+        const SizedBox(width: 6),
+        arrow('attendance-period-next', Icons.chevron_right_rounded,
+            'Next $_unit', onNext),
+      ],
+    );
+  }
+}
+
+/// Web range popover: a Monday-first month where the shown week or month is
+/// one band (a single day for Day), plus "Go to today" / "This week" /
+/// "This month". Returns the picked day.
+Future<DateTime?> showAttendancePeriodPicker(
+  BuildContext context, {
+  required AttendanceWeek period,
+}) {
+  return showAppBottomSheet<DateTime>(
+    context: context,
+    backgroundColor: AppColors.surfaceWhite,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: (_) => SafeArea(child: _PeriodPicker(period: period)),
+  );
+}
+
+class _PeriodPicker extends StatefulWidget {
+  final AttendanceWeek period;
+
+  const _PeriodPicker({required this.period});
+
+  @override
+  State<_PeriodPicker> createState() => _PeriodPickerState();
+}
+
+class _PeriodPickerState extends State<_PeriodPicker> {
+  late DateTime _month =
+      DateTime(widget.period.start.year, widget.period.start.month, 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.period;
+    final last = DateTime(_month.year, _month.month + 1, 0);
+    final gridStart = _month.subtract(Duration(days: _month.weekday - 1));
+    final rows = ((last.difference(gridStart).inDays + 1) / 7).ceil();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    const weekdays = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+    final todayLabel = switch (p.mode) {
+      AttendancePeriodMode.day => 'Go to today',
+      AttendancePeriodMode.week => 'This week',
+      AttendancePeriodMode.month => 'This month',
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                key: const ValueKey('attendance-week-prev'),
+                icon: const Icon(Icons.chevron_left_rounded),
+                onPressed: () => setState(
+                  () => _month = DateTime(_month.year, _month.month - 1, 1),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  '${_monthNames[_month.month - 1]} ${_month.year}',
+                  textAlign: TextAlign.center,
+                  style: _outfit(context, 15, weight: FontWeight.w700),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('attendance-week-next'),
+                icon: const Icon(Icons.chevron_right_rounded),
+                onPressed: () => setState(
+                  () => _month = DateTime(_month.year, _month.month + 1, 1),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              for (final d in weekdays)
+                Expanded(
+                  child: Text(
+                    d,
+                    textAlign: TextAlign.center,
+                    style: _outfit(context, 11,
+                        weight: FontWeight.w600, color: AppColors.textMuted),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          for (var r = 0; r < rows; r++)
+            SizedBox(
+              height: 40,
+              child: Row(
+                children: [
+                  for (var i = 0; i < 7; i++)
+                    Expanded(
+                      child: _day(
+                        gridStart.add(Duration(days: r * 7 + i)),
+                        today,
+                        i,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          const Divider(height: 16),
+          TextButton(
+            key: const ValueKey('attendance-period-current'),
+            onPressed: () => Navigator.of(context).pop(today),
+            child: Text(todayLabel),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _day(DateTime date, DateTime today, int column) {
+    final p = widget.period;
+    final inRange = p.contains(date);
+    final isStart = date == p.start || column == 0;
+    final isEnd = date == p.end || column == 6;
+    final inMonth = date.month == _month.month;
+    final isToday = date == today;
+    const radius = Radius.circular(10);
+    return InkWell(
+      key: ValueKey(
+        'attendance-period-day-${date.year}-${date.month}-${date.day}',
+      ),
+      onTap: () => Navigator.of(context).pop(date),
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 2),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: inRange
+              ? AppColors.secondaryTeal.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: !inRange
+              ? null
+              : BorderRadius.horizontal(
+                  left: isStart ? radius : Radius.zero,
+                  right: isEnd ? radius : Radius.zero,
+                ),
+        ),
+        child: Text(
+          '${date.day}',
+          style: TextStyle(
+            fontFamily: 'Outfit',
+            fontSize: 13,
+            fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+            color: isToday
+                ? AppColors.secondaryTeal
+                : inMonth
+                    ? AppColors.textHeading
+                    : AppColors.textMuted.withValues(alpha: 0.5),
+          ),
+        ),
+      ),
+    );
+  }
+}

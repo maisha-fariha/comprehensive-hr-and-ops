@@ -22,6 +22,7 @@ import '../widgets/incident_details/incident_status_ack_section.dart';
 import '../widgets/incident_details/incident_web_header_card.dart';
 import '../widgets/incident_details/incident_witness_statements_section.dart';
 import '../widgets/staff_incidents_header.dart';
+import '../../../../hr/incidents/presentation/widgets/incident_email_report_sheet.dart';
 
 /// Incident Details — view with `incidents:read`; Edit / Acknowledge need write.
 ///
@@ -201,6 +202,20 @@ class _IncidentDetailsBodyState extends State<_IncidentDetailsBody> {
                           pdfBusy: _controller.isOpeningCirPdf.value,
                           onPrint: _controller.printCirPdf,
                           onDownload: _controller.shareCirPdf,
+                          onEmail: () async {
+                            final code = detail.incidentCode.trim();
+                            final sent = await showIncidentEmailReportSheet(
+                              context,
+                              incidentId: widget.incidentId,
+                              reference: code.isEmpty ? null : code,
+                            );
+                            if (sent) {
+                              await _controller.loadDetail(
+                                widget.incidentId,
+                                force: true,
+                              );
+                            }
+                          },
                         ),
                       ),
                     ],

@@ -1,3 +1,4 @@
+import '../../../../../core/formatting/web_formats.dart';
 import '../../../../../core/network/iso_date_range.dart';
 import '../../../../../core/time/tenant_clock.dart';
 import '../../../../../core/network/json_codec.dart';
@@ -122,6 +123,17 @@ abstract final class IncidentsMapper {
           ),
           residenceName: residenceName,
           subtitle: subtitle,
+          middleName: JsonCodec.string(json['middleName']),
+          firstName: JsonCodec.string(json['firstName']),
+          lastName: JsonCodec.string(json['lastName']),
+          dateOfBirth: JsonCodec.string(json['dateOfBirth']),
+          gender: JsonCodec.string(json['gender']),
+          careLevel: JsonCodec.string(json['level'] ?? json['careLevel']),
+          roomNumber: JsonCodec.string(
+            json['roomNumber'] ??
+                (JsonCodec.mapAt(json, 'room') ?? const {})['roomNumber'] ??
+                (JsonCodec.mapAt(json, 'room') ?? const {})['name'],
+          ),
         ),
       );
     }
@@ -308,7 +320,32 @@ abstract final class IncidentsMapper {
         .where((row) => _severity(row['severity']) == IncidentSeverity.critical)
         .length;
 
+    // Web `et`: byStatus / bySeverity from the summary, list sizes otherwise.
+    final byStatus = JsonCodec.mapAt(summary, 'byStatus') ?? const {};
+    final bySeverity = JsonCodec.mapAt(summary, 'bySeverity') ?? const {};
+    int n(dynamic v) => JsonCodec.integerOr(v, 0);
+    final countOpen = byStatus.containsKey('open')
+        ? n(byStatus['open'])
+        : openRows.length;
+    final countInvestigating = byStatus.isNotEmpty
+        ? n(byStatus['investigating']) + n(byStatus['inProgress'])
+        : reviewRows.length;
+    final countClosed = byStatus.isNotEmpty
+        ? n(byStatus['closed']) + n(byStatus['resolved'])
+        : closedRows.length;
+    final counts = IncidentsCounts(
+      total: JsonCodec.integerOr(
+        summary['total'],
+        countOpen + countInvestigating + countClosed,
+      ),
+      open: countOpen,
+      investigating: countInvestigating,
+      closed: countClosed,
+      serious: n(bySeverity['high']) + n(bySeverity['critical']),
+    );
+
     return IncidentsBoard(
+      counts: counts,
       open: IncidentsOpenSection(
         activeCount: JsonCodec.integerOr(
           summary['open'] ?? summary['openCount'],
@@ -460,6 +497,35 @@ abstract final class IncidentsMapper {
       reviewerInitials:
           reviewerName == null ? null : IsoDateRange.initials(reviewerName),
       reviewerName: reviewerName,
+      shortId: () {
+        final id = JsonCodec.stringOr(json['id'], '');
+        return id.length > 8 ? id.substring(0, 8) : id;
+      }(),
+      category: JsonCodec.string(
+            JsonCodec.mapAt(json, 'category')?['name'] ??
+                json['categoryName'] ??
+                (json['category'] is String ? json['category'] : null),
+          ) ??
+          '',
+      residence: JsonCodec.string(
+            json['residenceName'] ?? JsonCodec.mapAt(json, 'residence')?['name'],
+          ) ??
+          '',
+      severity: json['severity'] == null ? null : _severity(json['severity']),
+      reportedAtLabel: () {
+        final reported = JsonCodec.dateTime(
+          json['reportedAt'] ?? json['createdAt'],
+        );
+        return reported == null ? '' : WebFormat.date(reported);
+      }(),
+      reportedBy: _reporterName(json),
+      acknowledgedAtLabel: () {
+        final ack = JsonCodec.dateTime(json['acknowledgedAt']);
+        return ack == null ? null : WebFormat.date(ack);
+      }(),
+      regulatoryDeadlineAt: JsonCodec.dateTime(json['regulatoryDeadlineAt']),
+      notificationFiledAt:
+          JsonCodec.dateTime(json['statutoryNotificationFiledAt']),
     );
   }
 

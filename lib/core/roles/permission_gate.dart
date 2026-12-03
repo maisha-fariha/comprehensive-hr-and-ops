@@ -57,6 +57,10 @@ void openPermittedPage({
   }
   Get.to(
     () => PermissionGate(anyOf: anyOf, title: title, builder: builder),
+    // GetX skips a push whose route name matches the current one. Every
+    // gated page shares the PermissionGate type, so name each by its title
+    // to let one gated page open another (e.g. Residences → Clients).
+    routeName: '/PermissionGate-${title.hashCode}',
   );
 }
 

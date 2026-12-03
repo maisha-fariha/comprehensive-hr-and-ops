@@ -135,7 +135,7 @@ class _EmergencyPageState extends State<EmergencyPage> {
                   children: [
                     _statusFilter(context),
                     const SizedBox(height: 15),
-                    EmergencyKpiGrid(stats: _c.stats.value),
+                    EmergencyKpiGrid(stats: _c.stats.value, onStatus: _c.setStatus),
                     const SizedBox(height: 15),
                     ..._list(context),
                   ],

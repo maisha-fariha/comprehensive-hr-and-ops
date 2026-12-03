@@ -179,7 +179,11 @@ class _DailyLogsActivitiesSectionState
         children: [
           if (_c.canRecordActivity) _actionButtons(),
           const SizedBox(height: 12),
-          DailyActivityKpiGrid(stats: activity.stats.value),
+          DailyActivityKpiGrid(
+            stats: activity.stats.value,
+            onToday: () => activity.setRange('today'),
+            onPendingReview: () => activity.setStatus('pending_review'),
+          ),
           const SizedBox(height: 12),
           DailyActivityFilters(
             controller: activity,

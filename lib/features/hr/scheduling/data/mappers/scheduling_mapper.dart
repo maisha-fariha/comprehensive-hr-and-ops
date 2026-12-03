@@ -416,6 +416,7 @@ abstract final class SchedulingMapper {
     DateTime? weekOf,
     DateTime? selectedDay,
     dynamic coverageBody,
+    dynamic hoursBody,
   }) {
     final weekStart = IsoDateRange.startOfWeek(weekOf);
     final today = TenantClock.now();
@@ -515,7 +516,9 @@ abstract final class SchedulingMapper {
         openShiftRequests: openShifts.map(_openPosition).toList(),
       ),
       openShifts: openShiftCards,
-      staffRosteredHours: _staffRosteredHours(weekShiftsRaw),
+      staffRosteredHours: _staffRosteredHours(
+        hoursBody == null ? weekShiftsRaw : _shifts(hoursBody),
+      ),
     );
   }
 

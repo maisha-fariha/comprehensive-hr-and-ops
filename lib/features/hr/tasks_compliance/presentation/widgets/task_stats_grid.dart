@@ -57,7 +57,10 @@ const Map<TaskStatTag, _TaskStatStyle> _taskStatStyles = {
 class TaskStatsGrid extends StatelessWidget {
   final List<TaskStat> stats;
 
-  const TaskStatsGrid({super.key, required this.stats});
+  /// Web: a card that links or explains itself; `null` keeps a plain number.
+  final VoidCallback? Function(TaskStat stat)? onTapOf;
+
+  const TaskStatsGrid({super.key, required this.stats, this.onTapOf});
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +80,8 @@ class TaskStatsGrid extends StatelessWidget {
       itemBuilder: (context, index) {
         final stat = stats[index];
         final style = _taskStatStyles[stat.tag]!;
-        return _TaskStatTile(
+        final onTap = onTapOf?.call(stat);
+        final tile = _TaskStatTile(
           icon: style.icon,
           color: style.color,
           background: style.background,
@@ -86,6 +90,16 @@ class TaskStatsGrid extends StatelessWidget {
           badge: stat.badge,
           badgeBackground: style.badgeBackground,
           badgeForeground: style.badgeForeground,
+        );
+        if (onTap == null) return tile;
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: ValueKey('task-stat-${stat.id}'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: tile,
+          ),
         );
       },
     );

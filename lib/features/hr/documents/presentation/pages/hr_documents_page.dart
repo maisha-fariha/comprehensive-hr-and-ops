@@ -193,7 +193,12 @@ class _HrDocumentsPageState extends State<HrDocumentsPage> {
                     _actions(),
                     const SizedBox(height: 15),
                     if (summary != null) ...[
-                      HrDocumentsKpiGrid(summary: summary),
+                      HrDocumentsKpiGrid(
+                        summary: summary,
+                        onTotal: _c.clearFilters,
+                        onMissing: summary.missingMandatory > 0 ? _missing : null,
+                        onExpiring: () => _c.setStatus('expiring'),
+                      ),
                       const SizedBox(height: 15),
                     ],
                     HrDocumentsRegistry(controller: _c, onAction: _onAction),
