@@ -288,59 +288,62 @@ class FinanceOverviewView extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              FinanceCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Export Payroll Data',
-                      style: handoverText(context, 14, weight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'One row per pay line. The file is written in the background.',
-                      style: handoverText(context, 12.5, color: AppColors.textMuted),
-                    ),
-                    const SizedBox(height: 12),
-                    HandoverButton(
-                      label: controller.busyAction.value == 'exportPayroll'
-                          ? 'Queueing…'
-                          : 'Export payroll entries (CSV)',
-                      filled: true,
-                      onPressed: controller.busy.value
-                          ? null
-                          : () => _export(context),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Last export: ${export == null ? 'Never exported' : FinanceLabels.statusLabel(export.status)}',
-                            style: handoverText(
-                              context,
-                              12,
-                              color: AppColors.textMuted,
+              // Web shows the export card only with `payroll:export`.
+              if (controller.canExportPayroll) ...[
+                const SizedBox(height: 12),
+                FinanceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Export Payroll Data',
+                        style: handoverText(context, 14, weight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'One row per pay line. The file is written in the background.',
+                        style: handoverText(context, 12.5, color: AppColors.textMuted),
+                      ),
+                      const SizedBox(height: 12),
+                      HandoverButton(
+                        label: controller.busyAction.value == 'exportPayroll'
+                            ? 'Queueing…'
+                            : 'Export payroll entries (CSV)',
+                        filled: true,
+                        onPressed: controller.busy.value
+                            ? null
+                            : () => _export(context),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Last export: ${export == null ? 'Never exported' : FinanceLabels.statusLabel(export.status)}',
+                              style: handoverText(
+                                context,
+                                12,
+                                color: AppColors.textMuted,
+                              ),
                             ),
                           ),
-                        ),
-                        if (export != null && export.isReady)
-                          HandoverButton(
-                            label: controller.busyAction.value ==
-                                    'downloadPayroll'
-                                ? 'Downloading…'
-                                : 'Download',
-                            compact: true,
-                            onPressed: controller.busy.value
-                                ? null
-                                : () => _downloadExport(context),
-                          ),
-                      ],
-                    ),
-                  ],
+                          if (export != null && export.isReady)
+                            HandoverButton(
+                              label: controller.busyAction.value ==
+                                      'downloadPayroll'
+                                  ? 'Downloading…'
+                                  : 'Download',
+                              compact: true,
+                              onPressed: controller.busy.value
+                                  ? null
+                                  : () => _downloadExport(context),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
           ],
         ),

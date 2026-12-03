@@ -85,7 +85,8 @@ abstract final class AuthMapper {
         json;
 
     final roleRaw = _roleRaw(user) ?? _roleRaw(json) ?? '';
-    final role = UserRole.tryParse(roleRaw);
+    final role =
+        UserRole.tryParse(roleRaw) ?? _roleFromPermissions(user, json);
     if (role == null) return null;
 
     final firstName = JsonCodec.string(user['firstName']) ??
@@ -243,6 +244,23 @@ abstract final class AuthMapper {
       return JsonCodec.string(first);
     }
     return null;
+  }
+
+  /// Only for role names the app does not recognise (custom roles), which
+  /// would otherwise be refused. Web `AuthGate`: `family:read` without
+  /// `dashboard:read` is the family portal; everyone else is tenant staff.
+  static UserRole? _roleFromPermissions(
+    Map<String, dynamic> user,
+    Map<String, dynamic> json,
+  ) {
+    if (!_permissionsPresent(user, json)) return null;
+    final perms = _permissions(user, json)
+        .map((p) => p.trim().toLowerCase())
+        .toSet();
+    if (perms.isEmpty) return null;
+    final dashboard = perms.contains('dashboard:read');
+    if (perms.contains('family:read') && !dashboard) return UserRole.family;
+    return dashboard ? UserRole.hr : UserRole.staff;
   }
 
   static bool _permissionsPresent(

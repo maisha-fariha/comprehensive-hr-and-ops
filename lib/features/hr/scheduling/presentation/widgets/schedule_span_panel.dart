@@ -15,6 +15,7 @@ import '../../domain/entities/shift_request.dart';
 import '../../domain/entities/shift_staff_option.dart';
 import '../controllers/scheduling_controller.dart';
 import 'request_card.dart';
+import '../../../../../core/widgets/stat_explain_sheet.dart';
 
 /// Web Week | Month | All shifts control.
 class ScheduleSpanSwitch extends StatelessWidget {
@@ -755,44 +756,16 @@ class _CoverageCards extends StatelessWidget {
   void _explainCovered(BuildContext context) {
     final total = shifts.length;
     final nobody = shifts.where(_unstaffed).length;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('How covered is worked out'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (label, value) in [
-              ('Shifts this week', total),
-              ('With someone working them', total - nobody),
-              ('With nobody on', nobody),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(label)),
-                    Text(
-                      '$value',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 6),
-            const Text(
-              'Covered is the shifts with someone working them, as a share of all shifts this week.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
+    showStatExplainSheet(
+      context,
+      title: 'How covered is worked out',
+      rows: [
+        ('Shifts this week', '$total'),
+        ('With someone working them', '${total - nobody}'),
+        ('With nobody on', '$nobody'),
+      ],
+      note:
+          'Covered is the shifts with someone working them, as a share of all shifts this week.',
     );
   }
 

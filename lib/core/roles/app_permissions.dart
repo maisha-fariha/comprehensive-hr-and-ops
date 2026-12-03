@@ -257,3 +257,44 @@ List<T> mergeResidencePickerOptions<T>({
   put(sessionId, sessionName);
   return byId.values.toList();
 }
+
+/// Web `REPORT_PERMISSIONS`: the key each report export needs.
+const Map<String, String> reportExportPermissions = {
+  'attendance_trend': 'attendance:read',
+  'attendance_exceptions': 'attendance:read',
+  'open_incidents': 'incidents:export',
+  'compliance_findings': 'compliance:export',
+  'incident_log': 'incidents:export',
+  'mar_administrations': 'mar:export',
+  'mar_refusals': 'mar:export',
+  'payroll_entries': 'payroll:export',
+  'client_roster': 'clients:export',
+  'staff_roster': 'staff:read',
+  'residence_roster': 'residences:export',
+  'shift_handovers': 'shift-handovers:read',
+  'admission_history': 'admissions:read',
+  'appointment_log': 'appointments:export',
+  'active_residents': 'clients:export',
+  'emergency_log': 'emergency:read',
+  'emergency_response_performance': 'staff:read',
+  'recurring_checks_summary': 'recurring-checks:read',
+  'recurring_check_history': 'recurring-checks:read',
+  'recurring_check_staff': 'staff:read',
+  'document_expiry': 'documents:export',
+  'inventory_current_stock': 'inventory:read',
+  'inventory_low_stock': 'inventory:read',
+  'inventory_movement': 'inventory:read',
+  'inventory_waste': 'inventory:read',
+  'inventory_transfers': 'inventory:read',
+  'inventory_adjustments': 'inventory:read',
+  'inventory_expiring': 'inventory:read',
+};
+
+/// Web export button: needs the report's own key, plus `reports:write`
+/// unless that key is already an `:export` key.
+bool canExportReport(bool Function(String permission) can, String reportKey) {
+  final key = reportExportPermissions[reportKey.trim()];
+  final isExportKey = key != null && key.endsWith(':export');
+  if (key != null && !can(key)) return false;
+  return isExportKey || can('reports:write');
+}

@@ -121,9 +121,18 @@ bool staffTabAllowed(UserSession session, int index) {
           session.canAccessNav(anyOf: const ['daily-logs:read']);
     case 4:
       return session.permissionsReady &&
-          session.canAccessNav(
-            anyOf: const ['mar:read', 'tasks:read', 'messaging:read'],
-          );
+          // The tab lists MAR, Tasks, Recurring Checks and Communication;
+          // each needs its plan module too (web `hasModule`).
+          (session.canAccessNav(anyOf: const ['mar:read'], module: 'mar') ||
+              session.canAccessNav(anyOf: const ['tasks:read']) ||
+              session.canAccessNav(
+                anyOf: const ['recurring-checks:read'],
+                module: 'scheduling',
+              ) ||
+              session.canAccessNav(
+                anyOf: const ['messaging:read'],
+                module: 'messaging',
+              ));
     default:
       return true;
   }

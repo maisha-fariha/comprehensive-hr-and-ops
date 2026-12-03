@@ -70,7 +70,8 @@ class StaffMoreMenuPage extends StatelessWidget {
                 title: 'Clients',
                 subtitle: 'Client directory, profiles, and admissions',
               ),
-            if (can('recurring-checks:read'))
+            // Web sidebar also needs the plan module (`hasModule`).
+            if (can('recurring-checks:read') && session.hasModule('scheduling'))
               const StaffMenuEntry(
                 icon: Icons.fact_check_outlined,
                 iconBackground: AppColors.urgentBackground,
@@ -86,7 +87,9 @@ class StaffMoreMenuPage extends StatelessWidget {
                 title: 'Emergency',
                 subtitle: 'Active alarms and response alerts',
               ),
-            if (session.permissionsReady && session.canAccessHandovers)
+            if (session.permissionsReady &&
+                session.canAccessHandovers &&
+                session.hasModule('scheduling'))
               const StaffMenuEntry(
                 icon: Icons.swap_horiz_rounded,
                 iconBackground: AppColors.infoBackground,
@@ -95,7 +98,9 @@ class StaffMoreMenuPage extends StatelessWidget {
                 subtitle: 'Write and acknowledge handovers',
               ),
             // Daily Activity UI temporarily hidden for all roles (code kept).
-            if (session.permissionsReady && session.canAccessMessaging)
+            if (session.permissionsReady &&
+                session.canAccessMessaging &&
+                session.hasModule('messaging'))
               const StaffMenuEntry(
                 icon: Icons.forum_outlined,
                 iconBackground: AppColors.infoBackground,
@@ -103,7 +108,9 @@ class StaffMoreMenuPage extends StatelessWidget {
                 title: 'Communication',
                 subtitle: 'Direct, group, and family conversations',
               ),
-            if (session.permissionsReady && session.canAccessDocuments)
+            if (session.permissionsReady &&
+                session.canAccessDocuments &&
+                session.hasModule('documents'))
               const StaffMenuEntry(
                 icon: Icons.folder_outlined,
                 iconBackground: AppColors.nightBackground,
@@ -111,7 +118,9 @@ class StaffMoreMenuPage extends StatelessWidget {
                 title: 'Documents Management',
                 subtitle: 'Care plans, certificates, and filings',
               ),
-            if (session.permissionsReady && session.canAccessAppointments)
+            if (session.permissionsReady &&
+                session.canAccessAppointments &&
+                session.hasModule('appointments'))
               const StaffMenuEntry(
                 icon: Icons.event_available_outlined,
                 iconBackground: AppColors.activeBackground,
@@ -119,7 +128,9 @@ class StaffMoreMenuPage extends StatelessWidget {
                 title: 'Appointments',
                 subtitle: 'Visits and scheduled appointments',
               ),
-            if (session.permissionsReady && session.canAccessTraining)
+            if (session.permissionsReady &&
+                session.canAccessTraining &&
+                session.hasModule('training'))
               const StaffMenuEntry(
                 icon: Icons.school_outlined,
                 iconBackground: AppColors.urgentBackgroundSoft,
@@ -127,7 +138,9 @@ class StaffMoreMenuPage extends StatelessWidget {
                 title: 'Training',
                 subtitle: 'Assignments, quizzes, and certificates',
               ),
-            if (session.permissionsReady && session.canAccessInventory)
+            if (session.permissionsReady &&
+                session.canAccessInventory &&
+                session.hasModule('inventory'))
               const StaffMenuEntry(
                 icon: Icons.inventory_2_outlined,
                 iconBackground: AppColors.nightBackground,
@@ -136,7 +149,8 @@ class StaffMoreMenuPage extends StatelessWidget {
                 subtitle: 'Stock on hand at your residence',
               ),
             // Admissions UI temporarily hidden for all roles (code kept).
-            if (can('tickets:view_own') || can('tickets:view_tenant'))
+            if ((can('tickets:view_own') || can('tickets:view_tenant')) &&
+                session.hasModule('tickets'))
               const StaffMenuEntry(
                 icon: Icons.support_agent_outlined,
                 iconBackground: AppColors.infoBackground,
@@ -144,7 +158,9 @@ class StaffMoreMenuPage extends StatelessWidget {
                 title: 'Support & Tickets',
                 subtitle: 'Tenant support requests and replies',
               ),
-            if (session.permissionsReady && session.canAccessIncidents)
+            if (session.permissionsReady &&
+                session.canAccessIncidents &&
+                session.hasModule('incidents'))
               const StaffMenuEntry(
                 icon: Icons.report_gmailerrorred_outlined,
                 iconBackground: AppColors.urgentBackground,

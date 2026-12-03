@@ -417,7 +417,9 @@ List<ManagerDestination> managerDestinations() {
         ),
         keywords: const ['messages', 'chat', 'announcements'],
       ),
-    if (can('tickets:view_own') || can('tickets:view_tenant'))
+    // Web checks the `tickets` plan module on the page.
+    if (can('tickets:view_own', module: 'tickets') ||
+        can('tickets:view_tenant', module: 'tickets'))
       ManagerDestination(
         title: 'Support & Tickets',
         subtitle: 'Tenant support requests and replies',

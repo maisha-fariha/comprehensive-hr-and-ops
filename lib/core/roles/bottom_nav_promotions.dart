@@ -91,14 +91,17 @@ abstract final class BottomNavPromotions {
     add(
       label: 'Incidents',
       asset: AppAssets.navBell,
-      allowed: session.can('incidents:read'),
+      allowed: session.canAccessNav(
+        anyOf: const ['incidents:read'],
+        module: 'incidents',
+      ),
       anyOf: const ['incidents:read'],
       builder: () => const StaffIncidentsListPage(),
     );
     add(
       label: 'Handovers',
       asset: AppAssets.notePencil,
-      allowed: session.canAccessHandovers,
+      allowed: session.canAccessHandovers && session.hasModule('scheduling'),
       anyOf: const ['shift-handovers:read', 'handovers:read'],
       builder: () => const StaffShiftHandoversPage(),
     );

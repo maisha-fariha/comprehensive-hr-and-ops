@@ -4,6 +4,7 @@ import 'package:gems_responsive/gems_responsive.dart';
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../hr/medication/presentation/medication_labels.dart';
 import '../../domain/entities/staff_medication_overview.dart';
+import '../../../../../core/widgets/stat_explain_sheet.dart';
 
 /// Compact web KPI strip: Scheduled / Administered / Missed / Compliance.
 class StaffMarMetricsRow extends StatelessWidget {
@@ -17,44 +18,16 @@ class StaffMarMetricsRow extends StatelessWidget {
   /// Web popover "How the compliance rate is worked out".
   void _explainCompliance(BuildContext context) {
     final o = overview;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('How the compliance rate is worked out'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (label, value) in [
-              ('Doses scheduled today', '${o.scheduledCount}'),
-              ('Of those, given', '${o.scheduledAdministered ?? '—'}'),
-              ('Missed or overdue', '${o.missedOrOverdueCount}'),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(label)),
-                    Text(
-                      value,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 6),
-            const Text(
-              'The rate is the doses that were scheduled today and have been given, as a share of the doses scheduled.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
+    showStatExplainSheet(
+      context,
+      title: 'How the compliance rate is worked out',
+      rows: [
+        ('Doses scheduled today', '${o.scheduledCount}'),
+        ('Of those, given', '${o.scheduledAdministered ?? '—'}'),
+        ('Missed or overdue', '${o.missedOrOverdueCount}'),
+      ],
+      note:
+          'The rate is the doses that were scheduled today and have been given, as a share of the doses scheduled.',
     );
   }
 

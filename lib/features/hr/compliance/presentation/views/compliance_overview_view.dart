@@ -8,6 +8,7 @@ import '../../../handovers/presentation/widgets/handover_common.dart';
 import '../../data/mappers/compliance_mapper.dart';
 import '../controllers/compliance_controller.dart';
 import '../widgets/compliance_common.dart';
+import '../../../../../core/widgets/stat_explain_sheet.dart';
 
 class ComplianceOverviewView extends StatelessWidget {
   final ComplianceController controller;
@@ -92,56 +93,24 @@ class ComplianceOverviewView extends StatelessWidget {
                   // Web popover "What audit readiness is made from".
                   onTap: b.isEmpty
                       ? null
-                      : () => showDialog<void>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text(
-                                'What audit readiness is made from',
-                              ),
-                              content: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  for (final (label, key) in const [
-                                    ('Expired documents', 'expiredDocuments'),
-                                    ('Open incidents', 'openIncidents'),
-                                    ('Open findings', 'openFindings'),
-                                    ('Incomplete training', 'incompleteTraining'),
-                                    (
-                                      'Medication refills needed',
-                                      'medicationRefillNeeded',
-                                    ),
-                                  ])
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 6),
-                                      child: Row(
-                                        children: [
-                                          Expanded(child: Text(label)),
-                                          Text(
-                                            '${n(key)}',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    'These are the items the score is worked out from.',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.of(ctx).pop(),
-                                  child: const Text('OK'),
+                      : () => showStatExplainSheet(
+                            context,
+                            title: 'What audit readiness is made from',
+                            rows: [
+                              for (final (label, key) in const [
+                                ('Expired documents', 'expiredDocuments'),
+                                ('Open incidents', 'openIncidents'),
+                                ('Open findings', 'openFindings'),
+                                ('Incomplete training', 'incompleteTraining'),
+                                (
+                                  'Medication refills needed',
+                                  'medicationRefillNeeded',
                                 ),
-                              ],
-                            ),
+                              ])
+                                (label, '${n(key)}'),
+                            ],
+                            note:
+                                'These are the items the score is worked out from.',
                           ),
                 ),
                 ComplianceStatChip(

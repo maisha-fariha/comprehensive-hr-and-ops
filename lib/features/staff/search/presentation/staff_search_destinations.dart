@@ -310,6 +310,7 @@ List<StaffSearchDestination> staffSearchDestinations() {
     StaffSearchDestination(
       label: 'Support & Tickets',
       permissions: const ['tickets:view_own', 'tickets:view_tenant'],
+      module: 'tickets',
       icon: Icons.support_agent_outlined,
       iconBackground: AppColors.infoBackground,
       iconColor: AppColors.infoBlue,

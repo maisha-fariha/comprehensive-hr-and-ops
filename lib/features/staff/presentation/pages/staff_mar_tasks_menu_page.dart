@@ -37,7 +37,8 @@ class StaffMarTasksMenuPage extends StatelessWidget {
       body: SafeArea(
         child: Obx(() {
           final entries = <StaffMenuEntry>[
-            if (session.canAccessMar)
+            // Web sidebar also needs the plan module (`hasModule`).
+            if (session.canAccessMar && session.hasModule('mar'))
               StaffMenuEntry(
                 icon: Icons.medication_outlined,
                 iconBackground: AppColors.activeBackground,
@@ -55,7 +56,8 @@ class StaffMarTasksMenuPage extends StatelessWidget {
                 title: 'Tasks',
                 subtitle: 'Your assigned to-dos and checklists',
               ),
-            if (session.can('recurring-checks:read'))
+            if (session.can('recurring-checks:read') &&
+                session.hasModule('scheduling'))
               const StaffMenuEntry(
                 icon: Icons.fact_check_outlined,
                 iconBackground: AppColors.urgentBackground,
@@ -63,7 +65,7 @@ class StaffMarTasksMenuPage extends StatelessWidget {
                 title: 'Recurring Checks',
                 subtitle: 'Due recurring checks assigned to you',
               ),
-            if (session.canAccessMessaging)
+            if (session.canAccessMessaging && session.hasModule('messaging'))
               const StaffMenuEntry(
                 icon: Icons.forum_outlined,
                 iconBackground: AppColors.infoBackground,

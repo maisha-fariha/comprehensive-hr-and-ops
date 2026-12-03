@@ -10,6 +10,7 @@ import 'task_list_tile.dart';
 import 'task_stats_grid.dart';
 import 'tasks_list_segment_bar.dart';
 import '../../../../../core/widgets/stat_card_tap.dart';
+import '../../../../../core/widgets/stat_explain_sheet.dart';
 
 /// Body content of Task Management: KPIs, charts, tabs, filters, list.
 class TasksTabView extends StatefulWidget {
@@ -140,43 +141,15 @@ class _TasksTabViewState extends State<TasksTabView> {
   /// Web popover "How today's completion is worked out".
   void _explainCompletion(TasksComplianceOverview overview) {
     final a = overview.taskAnalytics;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("How today's completion is worked out"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (label, value) in [
-              ('Tasks due today', a.todayDue),
-              ('Completed', a.todayCompleted),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(label)),
-                    Text(
-                      '$value',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 6),
-            const Text(
-              'Completion is the tasks completed today as a share of the tasks due today.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
+    showStatExplainSheet(
+      context,
+      title: "How today's completion is worked out",
+      rows: [
+        ('Tasks due today', '${a.todayDue}'),
+        ('Completed', '${a.todayCompleted}'),
+      ],
+      note:
+          'Completion is the tasks completed today as a share of the tasks due today.',
     );
   }
 
