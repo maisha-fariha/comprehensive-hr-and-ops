@@ -368,6 +368,22 @@ class HrAppointmentsController extends GetxController {
     load();
   }
 
+  /// Stat card: tab and status in one request; nothing reloads when both
+  /// are already set.
+  void openStat(String id, String statusValue) {
+    if (tab.value == id && status.value == statusValue && type.value.isEmpty) {
+      return;
+    }
+    tab.value = id;
+    status.value = statusValue;
+    type.value = '';
+    page.value = 1;
+    if (HrAppointmentsLabels.isOutingsTab(id)) {
+      outingScope.value = 'pending';
+    }
+    load();
+  }
+
   void setOutingScope(String scope) {
     if (outingScope.value == scope) return;
     outingScope.value = scope;

@@ -4,6 +4,7 @@ import 'package:gems_responsive/gems_responsive.dart';
 import '../../../../../core/constants/app_colors.dart';
 import '../../domain/entities/task_stat.dart';
 import '../../domain/entities/tasks_compliance_enums.dart';
+import '../../../../../core/widgets/stat_card_tap.dart';
 
 class _TaskStatStyle {
   final IconData icon;
@@ -91,15 +92,10 @@ class TaskStatsGrid extends StatelessWidget {
           badgeBackground: style.badgeBackground,
           badgeForeground: style.badgeForeground,
         );
-        if (onTap == null) return tile;
-        return Material(
-          color: Colors.transparent,
-          child: InkWell(
-            key: ValueKey('task-stat-${stat.id}'),
-            borderRadius: BorderRadius.circular(14),
-            onTap: onTap,
-            child: tile,
-          ),
+        return StatCardTap(
+          inkKey: ValueKey('task-stat-${stat.id}'),
+          onTap: onTap,
+          child: tile,
         );
       },
     );

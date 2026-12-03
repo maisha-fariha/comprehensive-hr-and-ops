@@ -9,6 +9,7 @@ import 'task_analytics_section.dart';
 import 'task_list_tile.dart';
 import 'task_stats_grid.dart';
 import 'tasks_list_segment_bar.dart';
+import '../../../../../core/widgets/stat_card_tap.dart';
 
 /// Body content of Task Management: KPIs, charts, tabs, filters, list.
 class TasksTabView extends StatefulWidget {
@@ -41,6 +42,9 @@ class _TasksTabViewState extends State<TasksTabView> {
   String _status = 'All Status';
   String _priority = 'All Priorities';
   String _type = 'All Types';
+
+  /// The Pending card scrolls here once it sets the filter.
+  final _listKey = GlobalKey();
 
   @override
   void dispose() {
@@ -223,10 +227,16 @@ class _TasksTabViewState extends State<TasksTabView> {
           onTapOf: (stat) => switch (stat.id) {
             'today-completion' when overview.taskAnalytics.todayDue > 0 =>
               () => _explainCompletion(overview),
-            'pending' => () => setState(() {
-                  _segment = TasksListSegment.tasksDue;
-                  _status = 'Pending';
-                }),
+            'pending' => () {
+                if (_segment != TasksListSegment.tasksDue ||
+                    _status != 'Pending') {
+                  setState(() {
+                    _segment = TasksListSegment.tasksDue;
+                    _status = 'Pending';
+                  });
+                }
+                revealStatList(_listKey);
+              },
             _ => null,
           },
         ),
@@ -234,6 +244,7 @@ class _TasksTabViewState extends State<TasksTabView> {
         TaskAnalyticsSection(analytics: overview.taskAnalytics),
         SizedBox(height: sectionGap),
         TasksListSegmentBar(
+          key: _listKey,
           selected: _segment,
           reviewQueueCount: overview.reviewQueueCount,
           recurringCount: overview.recurringCount,

@@ -20,6 +20,7 @@ import '../widgets/hr_outing_decide_dialog.dart';
 import '../../../presentation/widgets/hr_header_primary_action.dart';
 import 'package:comprehensive_hr_and_ops/core/widgets/app_bottom_sheet.dart';
 import 'package:comprehensive_hr_and_ops/core/widgets/app_refresh_indicator.dart';
+import '../../../../../core/widgets/stat_card_tap.dart';
 
 /// Manager "Family Appointments & Approvals" — mirrors web
 /// `/dashboard/appointments`.
@@ -31,6 +32,9 @@ class HrAppointmentsPage extends StatefulWidget {
 }
 
 class _HrAppointmentsPageState extends State<HrAppointmentsPage> {
+  /// Stat cards scroll here once they set the tab and status.
+  final _listKey = GlobalKey();
+
   late final HrAppointmentsController _c;
   final _search = TextEditingController();
 
@@ -182,13 +186,14 @@ class _HrAppointmentsPageState extends State<HrAppointmentsPage> {
                       HrAppointmentsKpiGrid(
                         summary: s,
                         onOpen: (tab, status) {
-                          _c.setTab(tab);
-                          if (status.isNotEmpty) _c.setFilter('status', status);
+                          _c.openStat(tab, status);
+                          revealStatList(_listKey);
                         },
                       ),
                       const SizedBox(height: 15),
                     ],
                     HrAppointmentsToolbar(
+                      key: _listKey,
                       tab: _c.tab.value,
                       counts: _c.tabCounts,
                       search: _search,

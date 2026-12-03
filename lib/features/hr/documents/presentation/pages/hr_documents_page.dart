@@ -18,6 +18,7 @@ import '../widgets/hr_documents_registry.dart';
 import '../../../presentation/widgets/hr_header_primary_action.dart';
 import 'package:comprehensive_hr_and_ops/core/widgets/app_bottom_sheet.dart';
 import 'package:comprehensive_hr_and_ops/core/widgets/app_refresh_indicator.dart';
+import '../../../../../core/widgets/stat_card_tap.dart';
 
 /// Manager "Documents" — mirrors web `/dashboard/documents`.
 class HrDocumentsPage extends StatefulWidget {
@@ -28,6 +29,9 @@ class HrDocumentsPage extends StatefulWidget {
 }
 
 class _HrDocumentsPageState extends State<HrDocumentsPage> {
+  /// Stat cards scroll here once they set their filter.
+  final _listKey = GlobalKey();
+
   late final HrDocumentsController _c;
 
   @override
@@ -195,13 +199,24 @@ class _HrDocumentsPageState extends State<HrDocumentsPage> {
                     if (summary != null) ...[
                       HrDocumentsKpiGrid(
                         summary: summary,
-                        onTotal: _c.clearFilters,
+                        onTotal: () {
+                          if (_c.hasFilters) _c.clearFilters();
+                          revealStatList(_listKey);
+                        },
                         onMissing: summary.missingMandatory > 0 ? _missing : null,
-                        onExpiring: () => _c.setStatus('expiring'),
+                        onExpiring: () {
+                          if (_c.filters.value.status != 'expiring') {
+                            _c.setStatus('expiring');
+                          }
+                          revealStatList(_listKey);
+                        },
                       ),
                       const SizedBox(height: 15),
                     ],
-                    HrDocumentsRegistry(controller: _c, onAction: _onAction),
+                    KeyedSubtree(
+                      key: _listKey,
+                      child: HrDocumentsRegistry(controller: _c, onAction: _onAction),
+                    ),
                     const SizedBox(height: 15),
                     HrDocumentCategoriesCard(
                       categories: summary == null ? const [] : HrCategoryShare.from(summary.byType),

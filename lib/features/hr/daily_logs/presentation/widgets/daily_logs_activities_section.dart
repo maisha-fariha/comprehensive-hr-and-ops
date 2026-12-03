@@ -18,6 +18,7 @@ import '../../domain/entities/daily_log.dart';
 import '../controllers/daily_logs_controller.dart';
 import 'daily_logs_lists.dart';
 import 'package:comprehensive_hr_and_ops/core/widgets/app_bottom_sheet.dart';
+import '../../../../../core/widgets/stat_card_tap.dart';
 
 /// Web Daily Logs → Activities: Client Activity Registry scoped to the board
 /// home + day (`from`/`to` = selected date), matching
@@ -46,6 +47,9 @@ class DailyLogsActivitiesSection extends StatefulWidget {
 class _DailyLogsActivitiesSectionState
     extends State<DailyLogsActivitiesSection> {
   static const _tag = 'dl-activities-registry';
+
+  /// Stat cards scroll here once they set their filter.
+  final _listKey = GlobalKey();
   DailyActivityController? _activity;
   bool _owned = false;
   final _search = TextEditingController();
@@ -181,10 +185,18 @@ class _DailyLogsActivitiesSectionState
           const SizedBox(height: 12),
           DailyActivityKpiGrid(
             stats: activity.stats.value,
-            onToday: () => activity.setRange('today'),
-            onPendingReview: () => activity.setStatus('pending_review'),
+            onToday: () {
+              if (activity.range.value != 'today') activity.setRange('today');
+              revealStatList(_listKey);
+            },
+            onPendingReview: () {
+              if (activity.status.value != 'pending_review') {
+                activity.setStatus('pending_review');
+              }
+              revealStatList(_listKey);
+            },
           ),
-          const SizedBox(height: 12),
+          SizedBox(key: _listKey, height: 12),
           DailyActivityFilters(
             controller: activity,
             searchController: _search,

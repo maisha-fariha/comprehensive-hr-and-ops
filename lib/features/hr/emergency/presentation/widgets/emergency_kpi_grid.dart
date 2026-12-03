@@ -3,6 +3,7 @@ import 'package:gems_responsive/gems_responsive.dart';
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../domain/entities/emergency_alert.dart';
+import '../../../../../core/widgets/stat_card_tap.dart';
 
 /// The four web KPI tiles on "Emergency Alarms".
 class EmergencyKpiGrid extends StatelessWidget {
@@ -147,14 +148,9 @@ class _Tile extends StatelessWidget {
         ],
       ),
     );
-    if (onTap == null) return tile;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: tile,
-      ),
+    return StatCardTap(
+      onTap: onTap,
+      child: tile,
     );
   }
 }

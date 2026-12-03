@@ -15,6 +15,7 @@ import '../widgets/emergency_kpi_grid.dart';
 import '../widgets/raise_emergency_sheet.dart';
 import 'package:comprehensive_hr_and_ops/core/widgets/app_bottom_sheet.dart';
 import 'package:comprehensive_hr_and_ops/core/widgets/app_refresh_indicator.dart';
+import '../../../../../core/widgets/stat_card_tap.dart';
 
 /// Manager "Emergency Alarms" — mirrors web `/dashboard/emergency`.
 class EmergencyPage extends StatefulWidget {
@@ -25,6 +26,9 @@ class EmergencyPage extends StatefulWidget {
 }
 
 class _EmergencyPageState extends State<EmergencyPage> {
+  /// Stat cards scroll here once they set the status.
+  final _listKey = GlobalKey();
+
   late final EmergencyController _c;
 
   @override
@@ -135,8 +139,8 @@ class _EmergencyPageState extends State<EmergencyPage> {
                   children: [
                     _statusFilter(context),
                     const SizedBox(height: 15),
-                    EmergencyKpiGrid(stats: _c.stats.value, onStatus: _c.setStatus),
-                    const SizedBox(height: 15),
+                    EmergencyKpiGrid(stats: _c.stats.value, onStatus: _openStatus),
+                    SizedBox(key: _listKey, height: 15),
                     ..._list(context),
                   ],
                 ),
@@ -146,6 +150,12 @@ class _EmergencyPageState extends State<EmergencyPage> {
         ],
       ),
     );
+  }
+
+  /// Stat card: reload only when the status changes, then show the list.
+  void _openStatus(String status) {
+    if (_c.status.value != status) _c.setStatus(status);
+    revealStatList(_listKey);
   }
 
   Widget _statusFilter(BuildContext context) {
