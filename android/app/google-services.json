@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "448707254030",
-    "project_id": "comprehensive-hr-ops",
-    "storage_bucket": "comprehensive-hr-ops.firebasestorage.app"
+    "project_number": "781940904895",
+    "project_id": "caresgrid-653d1",
+    "storage_bucket": "caresgrid-653d1.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:448707254030:android:0d3068368d94075671a95f",
+        "mobilesdk_app_id": "1:781940904895:android:8b1b57a9233b26f346c70a",
         "android_client_info": {
-          "package_name": "com.carehouse.app"
+          "package_name": "Caresgrid.SAAS"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCkEvCwVMahDaeMCG4dJJQ3qgzlPD5g3gE"
+          "current_key": "AIzaSyBtoZhI5NcVEA1cXj9IGZghLg_pgR1jr50"
         }
       ],
       "services": {

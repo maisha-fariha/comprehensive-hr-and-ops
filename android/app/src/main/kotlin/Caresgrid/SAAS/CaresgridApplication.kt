@@ -1,4 +1,4 @@
-package com.carehouse.app
+package Caresgrid.SAAS
 
 import android.app.Application
 import android.app.NotificationChannel
@@ -8,7 +8,7 @@ import android.os.Build
 /// Creates the message channel before Firebase displays a push.
 ///
 /// If this channel is missing, Android drops the notification.
-class CarehouseApplication : Application() {
+class CaresgridApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

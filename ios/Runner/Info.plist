@@ -38,7 +38,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.carehouse.app</string>
+			<string>Caresgrid.SAAS</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>hrcare</string>

@@ -50,20 +50,20 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCkEvCwVMahDaeMCG4dJJQ3qgzlPD5g3gE',
-    appId: '1:448707254030:android:0d3068368d94075671a95f',
-    messagingSenderId: '448707254030',
-    projectId: 'comprehensive-hr-ops',
-    storageBucket: 'comprehensive-hr-ops.firebasestorage.app',
+    apiKey: 'AIzaSyBtoZhI5NcVEA1cXj9IGZghLg_pgR1jr50',
+    appId: '1:781940904895:android:8b1b57a9233b26f346c70a',
+    messagingSenderId: '781940904895',
+    projectId: 'caresgrid-653d1',
+    storageBucket: 'caresgrid-653d1.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCQ5lvqJzJEwZ6e9PlATLESauEW_c29Qvk',
-    appId: '1:448707254030:ios:38d78d364317b39371a95f',
-    messagingSenderId: '448707254030',
-    projectId: 'comprehensive-hr-ops',
-    storageBucket: 'comprehensive-hr-ops.firebasestorage.app',
-    iosBundleId: 'com.carehouse.app',
+    apiKey: 'AIzaSyCBsOFFWGll4-Pi67hChg1qw43OoJ5CeMI',
+    appId: '1:781940904895:ios:d6e6c6a54ed94b0246c70a',
+    messagingSenderId: '781940904895',
+    projectId: 'caresgrid-653d1',
+    storageBucket: 'caresgrid-653d1.firebasestorage.app',
+    iosBundleId: 'Caresgrid.SAAS',
   );
 
 }

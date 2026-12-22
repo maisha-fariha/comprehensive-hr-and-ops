@@ -30,7 +30,7 @@
         tools:node="remove" />
     <application
         android:label="Care House"
-        android:name=".CarehouseApplication"
+        android:name=".CaresgridApplication"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:fullBackupContent="false"
