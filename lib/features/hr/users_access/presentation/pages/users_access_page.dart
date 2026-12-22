@@ -44,7 +44,7 @@ class _UsersAccessPageState extends State<UsersAccessPage>
   bool _loadingPeople = false;
   String? _peopleError;
   String _peopleQuery = '';
-  String _typeFilter = 'all'; // all | employee | family | no_login
+  String _typeFilter = 'all'; // all | employee | family | no_login | never_signed_in
   String? _roleCodeFilter;
   String? _statusFilter; // null | active | inactive | invited
   String? _residenceIdFilter;
@@ -58,8 +58,23 @@ class _UsersAccessPageState extends State<UsersAccessPage>
   String _roleQuery = '';
   bool _creatingRole = false;
 
-  bool get _canUsers => _session.can('users:read');
+  // Web: the directory needs users:read, or staff:read together with
+  // staff:update / staff:write.
+  bool get _canUsers =>
+      _session.can('users:read') ||
+      (_session.canAny(['staff:update', 'staff:write']) &&
+          _session.can('staff:read'));
   bool get _canWriteUsers => _session.can('users:write');
+  // Web: staff:update / staff:write lets a manager edit the staff profile;
+  // roles and password-reset stay locked behind users:write.
+  // Web: staff:update OR staff:write lets a manager edit the staff record.
+  bool get _canWriteStaff => _session.canAny(['staff:update', 'staff:write']);
+  // Web `canCreateStaff`: staff:create OR staff:write.
+  bool get _canAddPeople =>
+      _canWriteUsers || _session.canAny(['staff:create', 'staff:write']);
+  bool get _canEditPeople => _canWriteUsers || _canWriteStaff;
+  // Web `onDelete`: users:write OR staff:update/write.
+  bool get _canDeletePeople => _canWriteUsers || _canWriteStaff;
   bool get _canRoles => _session.can('roles:read');
   bool get _canWriteRoles => _session.can('roles:write');
   bool get _canReadCategories => _session.can('staff-categories:read');
@@ -121,7 +136,12 @@ class _UsersAccessPageState extends State<UsersAccessPage>
         'family' => 'family',
         _ => null,
       },
-      hasLogin: _typeFilter == 'no_login' ? false : null,
+      hasLogin: switch (_typeFilter) {
+        'no_login' => false,
+        // Web: logins only, then kept to those never signed in.
+        'never_signed_in' => true,
+        _ => null,
+      },
       roleCode: _roleCodeFilter,
       status: _showDeactivated
           ? null
@@ -133,7 +153,13 @@ class _UsersAccessPageState extends State<UsersAccessPage>
     if (!mounted) return;
     result.when(
       success: (page) => setState(() {
-        _people = page.people;
+        _people = _typeFilter == 'never_signed_in'
+            ? [
+                for (final p in page.people)
+                  if (p.hasLogin && !p.accountDeleted && p.lastLoginAt == null)
+                    p,
+              ]
+            : page.people;
         _summary = page.summary;
         _loadingPeople = false;
       }),
@@ -170,24 +196,30 @@ class _UsersAccessPageState extends State<UsersAccessPage>
   }
 
   Future<void> _openAddUser() async {
-    if (!_canWriteUsers) {
+    if (!_canAddPeople) {
       AppSnackbar.show(
         'Not allowed',
-        'Adding people needs users:write.',
+        'Adding people needs staff:create or users:write.',
         force: true,
       );
       return;
     }
-    final created = await showAddUserOnboardSheet(context, repository: _repo);
+    final created = await showAddUserOnboardSheet(
+      context,
+      repository: _repo,
+      canCreateLogin: _canWriteUsers,
+      canEditPay: _session.can('payroll:write'),
+      canAddDocuments: _session.can('documents:write'),
+    );
     if (created == true && mounted) await _loadPeople();
   }
 
   Future<void> _openEditUser(DirectoryPerson person) async {
-    if (!_canWriteUsers && !_canUsers) return;
-    if (!_canWriteUsers) {
+    if (person.isDeleted) return;
+    if (!_canEditPeople) {
       AppSnackbar.show(
         'Not allowed',
-        'Editing people needs users:write.',
+        'Editing people needs staff:update, staff:write or users:write.',
         force: true,
       );
       return;
@@ -196,6 +228,9 @@ class _UsersAccessPageState extends State<UsersAccessPage>
       context,
       repository: _repo,
       person: person,
+      canManageAccess: _canWriteUsers,
+      canEditPay: _session.can('payroll:write'),
+      canCreateStaffRecord: _session.canAny(['staff:create', 'staff:write']),
     );
     if (saved == true && mounted) await _loadPeople();
   }
@@ -216,15 +251,81 @@ class _UsersAccessPageState extends State<UsersAccessPage>
     );
   }
 
-  Future<void> _personAction(DirectoryPerson person) async {
-    if (person.userId.isEmpty) {
-      AppSnackbar.show(
-        'No login account',
-        'This person has no user login to manage.',
-        force: true,
+  Future<void> _deletePerson(DirectoryPerson person) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${person.name}?'),
+        content: const Text(
+          'This is permanent: they lose access and their email can be used '
+          'for a new account, which will not have their history. If they are '
+          'only away for a while, use Deactivate instead.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.criticalRed),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    // Same order as web: staff record (staff:update/write) then login.
+    if (person.staffId.isNotEmpty && _canWriteStaff) {
+      final r = await _repo.deleteStaff(person.staffId);
+      var failed = false;
+      r.when(
+        success: (_) {},
+        failure: (e) {
+          failed = true;
+          AppSnackbar.show('Could not delete', e.message, force: true);
+        },
       );
-      return;
+      if (failed || !mounted) return;
     }
+    if (person.userId.isNotEmpty && _canWriteUsers) {
+      final r = await _repo.deleteUser(person.userId);
+      var failed = false;
+      r.when(
+        success: (_) {},
+        failure: (e) {
+          failed = true;
+          AppSnackbar.show('Could not delete', e.message, force: true);
+        },
+      );
+      if (failed || !mounted) return;
+    }
+    AppSnackbar.show('Deleted', person.name, force: true);
+    await _loadPeople();
+  }
+
+  Future<void> _restorePerson(DirectoryPerson person) async {
+    var failed = false;
+    void onFail(dynamic e) {
+      failed = true;
+      AppSnackbar.show('Could not restore', e.message as String, force: true);
+    }
+
+    if (person.userId.isNotEmpty && _canWriteUsers) {
+      (await _repo.restoreUser(person.userId))
+          .when(success: (_) {}, failure: onFail);
+    }
+    if (!failed && person.staffId.isNotEmpty && _canWriteStaff) {
+      (await _repo.restoreStaff(person.staffId))
+          .when(success: (_) {}, failure: onFail);
+    }
+    if (failed || !mounted) return;
+    AppSnackbar.show('Restored', person.name, force: true);
+    await _loadPeople();
+  }
+
+  Future<void> _personAction(DirectoryPerson person) async {
+    if (person.userId.isEmpty && person.staffId.isEmpty) return;
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -241,29 +342,53 @@ class _UsersAccessPageState extends State<UsersAccessPage>
               ),
               subtitle: Text(person.email),
             ),
-            if (_canWriteUsers && person.isDeactivated)
+            if (person.isDeleted &&
+                (_canWriteUsers || _canWriteStaff))
+              ListTile(
+                leading: const Icon(Icons.restore_from_trash_outlined),
+                title: const Text('Restore'),
+                onTap: () => Navigator.pop(ctx, 'restore'),
+              ),
+            if (!person.isDeleted &&
+                _canWriteUsers &&
+                person.isDeactivated)
               ListTile(
                 leading: const Icon(Icons.restart_alt),
                 title: const Text('Reactivate'),
                 onTap: () => Navigator.pop(ctx, 'reactivate'),
               ),
-            if (_canWriteUsers && !person.isDeactivated)
+            if (!person.isDeleted &&
+                _canWriteUsers &&
+                person.hasLogin &&
+                !person.isDeactivated)
               ListTile(
                 leading: const Icon(Icons.person_off_outlined),
                 title: const Text('Deactivate'),
                 onTap: () => Navigator.pop(ctx, 'deactivate'),
               ),
-            if (_canWriteUsers && person.hasLogin)
+            if (!person.isDeleted && _canWriteUsers && person.hasLogin)
               ListTile(
                 leading: const Icon(Icons.lock_reset_outlined),
                 title: const Text('Send password reset'),
                 onTap: () => Navigator.pop(ctx, 'reset'),
               ),
-            if (_canWriteUsers)
+            if (!person.isDeleted && _canWriteUsers && person.hasLogin)
               ListTile(
                 leading: const Icon(Icons.badge_outlined),
                 title: const Text('Assign roles'),
                 onTap: () => Navigator.pop(ctx, 'roles'),
+              ),
+            if (!person.isDeleted && _canDeletePeople)
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline,
+                  color: AppColors.criticalRed,
+                ),
+                title: const Text(
+                  'Delete',
+                  style: TextStyle(color: AppColors.criticalRed),
+                ),
+                onTap: () => Navigator.pop(ctx, 'delete'),
               ),
             ListTile(
               leading: const Icon(Icons.close),
@@ -309,6 +434,10 @@ class _UsersAccessPageState extends State<UsersAccessPage>
         );
       case 'roles':
         await _assignRoles(person);
+      case 'delete':
+        await _deletePerson(person);
+      case 'restore':
+        await _restorePerson(person);
     }
   }
 
@@ -511,7 +640,7 @@ class _UsersAccessPageState extends State<UsersAccessPage>
                 _loadPeople();
               },
               child: Text(
-                _showDeactivated ? 'Hide deactivated' : 'Show deactivated',
+                _showDeactivated ? 'Hide deleted' : 'Show deleted',
               ),
             ),
           ],
@@ -536,7 +665,7 @@ class _UsersAccessPageState extends State<UsersAccessPage>
                   label: Text(_creatingRole ? 'Creating…' : 'New role'),
                 )
               : null)
-          : (_canWriteUsers
+          : (_canAddPeople
               ? FloatingActionButton.extended(
                   onPressed: _openAddUser,
                   backgroundColor: AppColors.primaryNavy,
@@ -596,6 +725,16 @@ class _UsersAccessPageState extends State<UsersAccessPage>
     );
   }
 
+  /// Opens the directory filtered like the web stat-card links.
+  void _showList({required String type, String? status}) {
+    setState(() {
+      _typeFilter = type;
+      _statusFilter = status;
+      _showDeactivated = false;
+    });
+    _loadPeople();
+  }
+
   Widget _usersPane() {
     if (_loadingPeople && _people.isEmpty) {
       return const Center(child: CircularProgressIndicator());
@@ -626,10 +765,27 @@ class _UsersAccessPageState extends State<UsersAccessPage>
           crossAxisSpacing: 8,
           childAspectRatio: 1.7,
           children: [
-            _MetricChip(label: 'Total people', value: '${s.people}'),
-            _MetricChip(label: 'Active accounts', value: '${s.active}'),
-            _MetricChip(label: 'Pending invitations', value: '${s.invited}'),
-            _MetricChip(label: 'Never signed in', value: '${s.neverSignedIn}'),
+            // Web: each card opens its filtered list.
+            _MetricChip(
+              label: 'Total people',
+              value: '${s.people}',
+              onTap: () => _showList(type: 'all'),
+            ),
+            _MetricChip(
+              label: 'Active accounts',
+              value: '${s.active}',
+              onTap: () => _showList(type: 'all', status: 'active'),
+            ),
+            _MetricChip(
+              label: 'Pending invitations',
+              value: '${s.invited}',
+              onTap: () => _showList(type: 'all', status: 'invited'),
+            ),
+            _MetricChip(
+              label: 'Never signed in',
+              value: '${s.neverSignedIn}',
+              onTap: () => _showList(type: 'never_signed_in'),
+            ),
           ],
         ),
         if (s.neverSignedIn > 0 || unlinked > 0) ...[
@@ -637,10 +793,7 @@ class _UsersAccessPageState extends State<UsersAccessPage>
           _WorthALookCard(
             neverSignedIn: s.neverSignedIn,
             unlinkedToStaff: unlinked,
-            onShowNoLogin: () {
-              setState(() => _typeFilter = 'no_login');
-              _loadPeople();
-            },
+            onShowNeverSignedIn: () => _showList(type: 'never_signed_in'),
           ),
         ],
         const SizedBox(height: 12),
@@ -653,6 +806,9 @@ class _UsersAccessPageState extends State<UsersAccessPage>
                 ('employee', 'Employees', s.employees),
                 ('family', 'Family', s.family),
                 ('no_login', 'No login', s.withoutLogin),
+                // Web shows this tab only while it has people (or is open).
+                if (s.neverSignedIn > 0 || _typeFilter == 'never_signed_in')
+                  ('never_signed_in', 'Never signed in', s.neverSignedIn),
               ])
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
@@ -802,6 +958,7 @@ class _UsersAccessPageState extends State<UsersAccessPage>
             const SizedBox(width: 8),
             Expanded(
               child: DropdownButtonFormField<String?>(
+                key: ValueKey('status-filter-$_statusFilter'),
                 initialValue: _statusFilter,
                 isExpanded: true,
                 decoration: _filterFieldDecoration('Status'),
@@ -869,7 +1026,7 @@ class _UsersAccessPageState extends State<UsersAccessPage>
           for (final person in _people) ...[
             _PersonCard(
               person: person,
-              canManage: _canWriteUsers,
+              canManage: _canEditPeople,
               onOpen: () => _openEditUser(person),
               onActions: () => _personAction(person),
             ),
@@ -943,12 +1100,13 @@ class _UsersAccessPageState extends State<UsersAccessPage>
 class _MetricChip extends StatelessWidget {
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
-  const _MetricChip({required this.label, required this.value});
+  const _MetricChip({required this.label, required this.value, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final card = Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
@@ -991,6 +1149,16 @@ class _MetricChip extends StatelessWidget {
         ],
       ),
     );
+    if (onTap == null) return card;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: ValueKey('users-stat-$label'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: card,
+      ),
+    );
   }
 }
 
@@ -998,12 +1166,12 @@ class _MetricChip extends StatelessWidget {
 class _WorthALookCard extends StatelessWidget {
   final int neverSignedIn;
   final int unlinkedToStaff;
-  final VoidCallback onShowNoLogin;
+  final VoidCallback onShowNeverSignedIn;
 
   const _WorthALookCard({
     required this.neverSignedIn,
     required this.unlinkedToStaff,
-    required this.onShowNoLogin,
+    required this.onShowNeverSignedIn,
   });
 
   @override
@@ -1074,7 +1242,7 @@ class _WorthALookCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: onShowNoLogin,
+                onPressed: onShowNeverSignedIn,
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.secondaryTeal,
                   padding: EdgeInsets.zero,
@@ -1082,7 +1250,7 @@ class _WorthALookCard extends StatelessWidget {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: const Text(
-                  'Show people with no login',
+                  'Show accounts never signed into',
                   style: TextStyle(
                     fontFamily: 'Outfit',
                     fontWeight: FontWeight.w600,
@@ -1204,8 +1372,12 @@ class _PersonCard extends StatelessWidget {
                           _Tag(person.loginLabel),
                           _Tag('Cert: ${person.certificationLabel}'),
                           _Tag(
-                            person.isDeactivated ? 'Inactive' : 'Active',
-                            tone: person.isDeactivated
+                            person.isDeleted
+                                ? 'Deleted'
+                                : person.isDeactivated
+                                    ? 'Inactive'
+                                    : 'Active',
+                            tone: person.isDeleted || person.isDeactivated
                                 ? AppColors.criticalRed
                                 : AppColors.activeGreen,
                           ),
@@ -1214,7 +1386,7 @@ class _PersonCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (canManage || person.userId.isNotEmpty)
+                if (canManage || person.userId.isNotEmpty || person.staffId.isNotEmpty)
                   IconButton(
                     onPressed: onActions,
                     icon: const Icon(Icons.more_vert),

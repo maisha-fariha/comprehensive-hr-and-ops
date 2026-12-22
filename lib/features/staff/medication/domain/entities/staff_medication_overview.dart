@@ -35,6 +35,9 @@ class StaffMedicationOverview {
   final int unscheduledCount;
   final double? complianceRate;
 
+  /// Web `summary.scheduledAdministered` — scheduled doses that were given.
+  final int? scheduledAdministered;
+
   const StaffMedicationOverview({
     required this.screenTitle,
     required this.dueNowDoses,
@@ -51,6 +54,7 @@ class StaffMedicationOverview {
     int? overdueCount,
     int? unscheduledCount,
     this.complianceRate,
+    this.scheduledAdministered,
   })  : dueCount = dueCount ?? (dueNowDoses.length + laterTodayDoses.length),
         administeredCount = administeredCount ?? administeredDoses.length,
         missedCount = missedCount ?? missedDoses.length,
@@ -86,6 +90,7 @@ class StaffMedicationOverview {
       overdueCount: overdueCount,
       unscheduledCount: unscheduledCount,
       complianceRate: complianceRate,
+      scheduledAdministered: scheduledAdministered,
     );
   }
 }

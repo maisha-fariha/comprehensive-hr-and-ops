@@ -10,16 +10,26 @@ import '../../../clients/presentation/widgets/clients_common.dart';
 import '../../../handovers/presentation/widgets/handover_common.dart';
 import '../../data/users_access_repository.dart';
 import '../../domain/users_access_models.dart';
+import 'access_callout.dart';
 
 /// Edit an existing directory person (staff + optional login).
 Future<bool?> showEditUserSheet(
   BuildContext context, {
   required UsersAccessRepository repository,
   required DirectoryPerson person,
+  bool canManageAccess = true,
+  bool canEditPay = true,
+  bool canCreateStaffRecord = false,
 }) {
   return showClientSheet<bool>(
     context,
-    _EditUserSheet(repository: repository, person: person),
+    _EditUserSheet(
+      repository: repository,
+      person: person,
+      canManageAccess: canManageAccess,
+      canEditPay: canEditPay,
+      canCreateStaffRecord: canCreateStaffRecord,
+    ),
   );
 }
 
@@ -47,9 +57,24 @@ class _EditUserSheet extends StatefulWidget {
   final UsersAccessRepository repository;
   final DirectoryPerson person;
 
+  /// users:write — roles, login patch and residence sync. Without it
+  /// (staff:update only) those controls stay locked.
+  final bool canManageAccess;
+
+  /// Web `payEditable` — `payroll:write`. Without it pay fields are hidden,
+  /// not required, and existing rates are left as they are.
+  final bool canEditPay;
+
+  /// `staff:create` or `staff:write` — lets a login without an employee
+  /// record get one on save (web `employeeRecordWritable`).
+  final bool canCreateStaffRecord;
+
   const _EditUserSheet({
     required this.repository,
     required this.person,
+    this.canManageAccess = true,
+    this.canEditPay = true,
+    this.canCreateStaffRecord = false,
   });
 
   @override
@@ -150,8 +175,26 @@ class _EditUserSheetState extends State<_EditUserSheet> {
 
   List<({String id, String name, String code})> _roles = const [];
 
-  String get _staffId => widget.person.staffId.trim();
+  /// Set once Save creates the missing employee record.
+  String _createdStaffId = '';
+
+  String get _staffId => _createdStaffId.isNotEmpty
+      ? _createdStaffId
+      : widget.person.staffId.trim();
   String get _userId => widget.person.userId.trim();
+
+  /// Web: a login with no employee record behind it.
+  bool get _noRecord =>
+      widget.person.staffId.trim().isEmpty &&
+      _userId.isNotEmpty &&
+      widget.person.userType.toLowerCase() != 'family';
+
+  /// Saving will create the employee record (users:write + staff:create).
+  bool get _createsRecord =>
+      _noRecord && widget.canManageAccess && widget.canCreateStaffRecord;
+
+  /// Job, emergency contact and residences are saved to an employee record.
+  bool get _hasRecord => _staffId.isNotEmpty || _createsRecord;
 
   @override
   void initState() {
@@ -161,7 +204,9 @@ class _EditUserSheetState extends State<_EditUserSheet> {
 
   Future<void> _bootstrap() async {
     final residences = await widget.repository.fetchResidences();
-    final roles = await widget.repository.fetchRoles();
+    final roles = widget.canManageAccess
+        ? await widget.repository.fetchRoles()
+        : null;
     Map<String, dynamic> staff = {};
     Map<String, dynamic> user = {};
 
@@ -172,7 +217,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
         failure: (_) {},
       );
     }
-    if (_userId.isNotEmpty) {
+    if (_userId.isNotEmpty && widget.canManageAccess) {
       final userResult = await widget.repository.fetchUser(_userId);
       userResult.when(
         success: (m) => user = m,
@@ -185,7 +230,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
       success: (rows) => _residences = rows,
       failure: (_) {},
     );
-    roles.when(
+    roles?.when(
       success: (rows) => _roles = rows,
       failure: (_) {},
     );
@@ -454,11 +499,11 @@ class _EditUserSheetState extends State<_EditUserSheet> {
         return _emergencyName.text.trim().isNotEmpty &&
             _emergencyPhone.text.trim().isNotEmpty;
       case _EditStep.employment:
-        return _rateValidForBasis();
+        return !widget.canEditPay || !_hasRecord || _rateValidForBasis();
       case _EditStep.residence:
         return _residenceIds.isNotEmpty && _primaryResidenceId.isNotEmpty;
       case _EditStep.account:
-        return _userId.isEmpty || _roleIds.isNotEmpty;
+        return _userId.isEmpty || !widget.canManageAccess || _roleIds.isNotEmpty;
     }
   }
 
@@ -476,7 +521,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
           errors['email'] = 'Email is required.';
         }
       case _EditStep.emergency:
-        if (_staffId.isNotEmpty) {
+        if (_hasRecord) {
           if (_emergencyName.text.trim().isEmpty) {
             errors['emergencyContactName'] =
                 'Emergency contact name is required.';
@@ -487,6 +532,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
           }
         }
       case _EditStep.employment:
+        if (!widget.canEditPay || !_hasRecord) break;
         if (_paymentBasis == 'hourly_based' &&
             _numOrNull(_hourlyRate.text) == null) {
           errors['hourlyRate'] = 'Hourly rate is required.';
@@ -500,7 +546,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
           errors['shiftRate'] = 'Shift rate is required.';
         }
       case _EditStep.residence:
-        if (_staffId.isNotEmpty) {
+        if (_hasRecord) {
           if (_residenceIds.isEmpty) {
             errors['residenceIds'] = 'Assign at least one residence.';
           }
@@ -509,7 +555,7 @@ class _EditUserSheetState extends State<_EditUserSheet> {
           }
         }
       case _EditStep.account:
-        if (_userId.isNotEmpty && _roleIds.isEmpty) {
+        if (_userId.isNotEmpty && widget.canManageAccess && _roleIds.isEmpty) {
           errors['roleIds'] = 'A login needs at least one role.';
         }
     }
@@ -630,13 +676,71 @@ class _EditUserSheetState extends State<_EditUserSheet> {
       photoUrl = upload.value;
     }
 
+    if (_createsRecord && _createdStaffId.isEmpty) {
+      // Web: create the employee record from the job and emergency details,
+      // link it to the login, and drop it again if the link fails.
+      final created = await widget.repository.createStaff({
+        'firstName': _firstName.text.trim(),
+        'lastName': _lastName.text.trim(),
+        'email': _email.text.trim(),
+        'middleName': _middleName.text.trim().isEmpty
+            ? null
+            : _middleName.text.trim(),
+        if (_phone.text.trim().isNotEmpty) 'phone': _phone.text.trim(),
+        'status': _status,
+        if (_hireDate.isNotEmpty) 'hireDate': _hireDate,
+        'residenceIds': _residenceIds.toList(growable: false),
+        'employmentType': _employmentType,
+        if (_paymentBasis.isNotEmpty) 'employmentBasis': _paymentBasis,
+        'paymentDuration': _paymentDuration,
+        if (_dob.isNotEmpty) 'dateOfBirth': _dob,
+        if (_address.text.trim().isNotEmpty)
+          'addressLine1': _address.text.trim(),
+        'emergencyContact': {
+          'name': _emergencyName.text.trim(),
+          'phone': _emergencyPhone.text.trim(),
+          if (_relationship.isNotEmpty) 'relationship': _relationship,
+          if (_alternativeContact.text.trim().isNotEmpty)
+            'altPhone': _alternativeContact.text.trim(),
+        },
+      });
+      if (!mounted) return;
+      if (created.isFailure) {
+        setState(() {
+          _saving = false;
+          _banner =
+              created.error?.message ?? 'Could not create the employee record.';
+        });
+        return;
+      }
+      final newId = created.value!;
+      final link = await widget.repository.patchUser(_userId, {
+        'staffId': newId,
+      });
+      if (!mounted) return;
+      if (link.isFailure) {
+        await widget.repository.deleteStaff(newId);
+        if (!mounted) return;
+        setState(() {
+          _saving = false;
+          _banner = link.error?.message ??
+              'Could not link the new employee record to this login.';
+        });
+        return;
+      }
+      _createdStaffId = newId;
+    }
+
     if (_staffId.isNotEmpty) {
-      final config = _employmentConfig();
+      // Web `e5`: pay figures are left alone without payroll access.
+      final config = widget.canEditPay ? _employmentConfig() : null;
       final staffBody = <String, dynamic>{
         'firstName': _firstName.text.trim(),
         'lastName': _lastName.text.trim(),
         'email': _email.text.trim(),
-        'middleName': _middleName.text.trim(),
+        'middleName': _middleName.text.trim().isEmpty
+            ? null
+            : _middleName.text.trim(),
         'phone': _phone.text.trim(),
         'addressLine1': _address.text.trim(),
         if (_dob.isNotEmpty) 'dateOfBirth': _dob,
@@ -654,12 +758,11 @@ class _EditUserSheetState extends State<_EditUserSheet> {
         'paymentDuration': _paymentDuration,
         if (_paymentBasis.isNotEmpty) 'employmentBasis': _paymentBasis,
         if (config != null) 'employmentConfig': config,
-        if (_paymentBasis == 'hourly_based' &&
+        if (widget.canEditPay &&
+            _paymentBasis == 'hourly_based' &&
             _numOrNull(_hourlyRate.text) != null)
           'hourlyRate': _numOrNull(_hourlyRate.text),
         'medAdminApproved': _medAdminApproved,
-        'residenceIds': _residenceIds.toList(growable: false),
-        'primaryResidenceId': _primaryResidenceId,
       };
       final patch = await widget.repository.patchStaff(_staffId, staffBody);
       if (!mounted) return;
@@ -670,16 +773,35 @@ class _EditUserSheetState extends State<_EditUserSheet> {
         });
         return;
       }
+      // Web `replaceResidences`: residences and the primary one live on the
+      // employee record (staff:update), so a manager without users:write
+      // still keeps them.
+      if (_residenceIds.isNotEmpty) {
+        final res = await widget.repository.replaceStaffResidences(
+          staffId: _staffId,
+          residenceIds: _residenceIds.toList(growable: false),
+          primaryResidenceId: _primaryResidenceId,
+        );
+        if (!mounted) return;
+        if (res.isFailure) {
+          setState(() {
+            _saving = false;
+            _banner = res.error?.message ?? 'Could not save residences.';
+          });
+          return;
+        }
+      }
     }
 
-    if (_userId.isNotEmpty) {
+    if (_userId.isNotEmpty && widget.canManageAccess) {
       final userPatch = await widget.repository.patchUser(_userId, {
         'name':
             '${_firstName.text.trim()} ${_lastName.text.trim()}'.trim(),
         'email': _email.text.trim(),
         'phone': _phone.text.trim(),
-        if (_middleName.text.trim().isNotEmpty)
-          'middleName': _middleName.text.trim(),
+        'middleName': _middleName.text.trim().isEmpty
+            ? null
+            : _middleName.text.trim(),
       });
       if (!mounted) return;
       if (userPatch.isFailure) {
@@ -813,6 +935,23 @@ class _EditUserSheetState extends State<_EditUserSheet> {
         const SizedBox(height: 16),
         if (_banner != null) ...[
           ClientBanner(_banner!),
+          const SizedBox(height: 12),
+        ],
+        if (!_loading && _noRecord && _createdStaffId.isEmpty) ...[
+          Container(
+            key: const ValueKey('edit-user-no-record'),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.filterButtonBackground,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              _createsRecord
+                  ? 'This login has no employee record yet. Saving creates one from the job and emergency contact details below, so they can be rostered and clock in.'
+                  : 'This login has no employee record, so the job and emergency contact details are not saved. Someone who can add employees can create one.',
+              style: handoverText(context, 12, color: AppColors.textSecondary),
+            ),
+          ),
           const SizedBox(height: 12),
         ],
         if (_loading)
@@ -1030,7 +1169,10 @@ class _EditUserSheetState extends State<_EditUserSheet> {
         ),
         if (_paymentBasis.isNotEmpty) ...[
           _gap,
-          _employmentConfigPanel(),
+          if (widget.canEditPay)
+            _employmentConfigPanel()
+          else
+            AccessCallout.payroll,
         ],
       ],
     );
@@ -1266,7 +1408,12 @@ class _EditUserSheetState extends State<_EditUserSheet> {
               : 'Roles decide what this login may do.',
         ),
         _gap,
-        if (_userId.isEmpty)
+        if (_userId.isNotEmpty && !widget.canManageAccess)
+          Text(
+            'Roles and password reset are locked. They need the users:write permission.',
+            style: handoverText(context, 13, color: AppColors.textMuted),
+          )
+        else if (_userId.isEmpty)
           Text(
             'No login account is linked. Use the row menu to invite or create access later.',
             style: handoverText(context, 13, color: AppColors.textMuted),

@@ -4,12 +4,25 @@ import 'package:gems_responsive/gems_responsive.dart';
 import '../../../../../core/constants/app_colors.dart';
 import '../../domain/entities/hr_document.dart';
 import 'hr_documents_common.dart';
+import '../../../../../core/widgets/stat_card_tap.dart';
 
 /// The four web KPI tiles on "Documents".
 class HrDocumentsKpiGrid extends StatelessWidget {
   final HrDocumentsSummary summary;
 
-  const HrDocumentsKpiGrid({super.key, required this.summary});
+  /// Web links: Total → all documents, Missing → the missing panel,
+  /// Expiring → the expiring list. Restricted stays a plain number.
+  final VoidCallback? onTotal;
+  final VoidCallback? onMissing;
+  final VoidCallback? onExpiring;
+
+  const HrDocumentsKpiGrid({
+    super.key,
+    required this.summary,
+    this.onTotal,
+    this.onMissing,
+    this.onExpiring,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +47,7 @@ class HrDocumentsKpiGrid extends StatelessWidget {
             label: 'TOTAL DOCUMENTS',
             caption: added > 0 ? '+$added in the last 30 days' : 'None filed in 30 days',
             captionColor: added > 0 ? AppColors.activeGreen : AppColors.textMuted,
+            onTap: onTotal,
           ),
           _Tile(
             key: const ValueKey('documents-kpi-missing'),
@@ -45,6 +59,7 @@ class HrDocumentsKpiGrid extends StatelessWidget {
             caption: s.missingMandatory > 0 ? 'Review required' : 'All mandatory types filed',
             captionColor:
                 s.missingMandatory > 0 ? AppColors.criticalRed : AppColors.activeGreen,
+            onTap: onMissing,
           ),
         ),
         SizedBox(height: gap),
@@ -59,6 +74,7 @@ class HrDocumentsKpiGrid extends StatelessWidget {
             caption: 'Within 30 days',
             captionColor: AppColors.textMuted,
             captionWeight: FontWeight.w400,
+            onTap: onExpiring,
           ),
           _Tile(
             key: const ValueKey('documents-kpi-restricted'),
@@ -78,6 +94,7 @@ class HrDocumentsKpiGrid extends StatelessWidget {
 
 class _Tile extends StatelessWidget {
   final IconData icon;
+  final VoidCallback? onTap;
   final Color tone;
   final Color toneBackground;
   final String value;
@@ -88,6 +105,7 @@ class _Tile extends StatelessWidget {
 
   const _Tile({
     super.key,
+    this.onTap,
     required this.icon,
     required this.tone,
     required this.toneBackground,
@@ -106,7 +124,7 @@ class _Tile extends StatelessWidget {
           fontSize: ResponsiveHelper.getResponsiveFontSize(context, size),
           color: color,
         );
-    return Container(
+    final tile = Container(
       padding: ResponsiveHelper.getResponsivePadding(context, all: 14),
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
@@ -137,6 +155,10 @@ class _Tile extends StatelessWidget {
           Text(caption, style: text(12, captionWeight, captionColor)),
         ],
       ),
+    );
+    return StatCardTap(
+      onTap: onTap,
+      child: tile,
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:gems_responsive/gems_responsive.dart';
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/errors/app_snackbar.dart';
+import '../../../../../core/roles/app_permissions.dart';
 import '../../../../../core/roles/user_session.dart';
 import '../../../../../core/storage/media_store_download.dart';
 import '../../../communication/domain/entities/hr_message_contact.dart';
@@ -335,6 +336,11 @@ class TeamReportsPage extends StatelessWidget {
                         overview: data.reports,
                         onExportReport: (report) =>
                             _createExport(controller, report),
+                        canExport: (report) => !Get.isRegistered<UserSession>() ||
+                            canExportReport(
+                              Get.find<UserSession>().can,
+                              report.id,
+                            ),
                         onDownloadExport: _downloadExport,
                       ),
                     TeamReportsTab.messages => MessagesTabView(

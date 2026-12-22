@@ -108,7 +108,20 @@ class StaffMedicationPage extends StatelessWidget {
                       top: 4,
                       bottom: 8,
                     ),
-                    child: StaffMarMetricsRow(overview: overview),
+                    child: StaffMarMetricsRow(
+                      overview: overview,
+                      // Web: Scheduled / Missed filter the MAR list in place,
+                      // Administered opens the Given list.
+                      onShow: (kind) {
+                        if (kind == 'given') {
+                          controller.selectTab(StaffMedicationTab.given);
+                          return;
+                        }
+                        controller.selectTab(StaffMedicationTab.mar);
+                        controller.filterState.value =
+                            kind == 'missed' ? 'missed' : '';
+                      },
+                    ),
                   ),
                   StaffMedicationActionRow(
                     canWrite: canWrite,

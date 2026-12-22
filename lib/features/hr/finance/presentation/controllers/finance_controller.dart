@@ -73,6 +73,7 @@ class FinanceController extends GetxController {
 
   bool get canReadPayroll => session.can('payroll:read');
   bool get canWritePayroll => session.can('payroll:write');
+  bool get canExportPayroll => session.can('payroll:export');
   bool get canReadFinance => session.can('finance:read');
   bool get canWriteFinance => session.can('finance:write');
   bool get canReadPii => session.can('staff:pii:read');

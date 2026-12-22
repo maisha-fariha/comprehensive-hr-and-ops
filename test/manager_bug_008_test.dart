@@ -409,14 +409,14 @@ void main() {
     expect(_repo.recordQueries.last['from'], week.from);
   });
 
-  testWidgets('BUG08: week popover moves by whole weeks', (tester) async {
+  testWidgets('BUG08: week arrows move by whole weeks', (tester) async {
     await _pumpAttendance(tester);
     final week = AttendanceWeek.containing(DateTime.now());
 
-    await _tap(tester, find.byKey(const ValueKey('attendance-week')));
+    // Web: previous / next sit beside the date button, not in the popover.
     expect(find.byTooltip('Previous week'), findsOneWidget);
     expect(find.byTooltip('Next week'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('attendance-week-next')));
+    await tester.tap(find.byKey(const ValueKey('attendance-period-next')));
     await tester.pumpAndSettle();
 
     expect(find.text(week.next.label), findsOneWidget);

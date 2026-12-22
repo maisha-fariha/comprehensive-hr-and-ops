@@ -11,17 +11,21 @@ class ResidenceKpiTile extends StatelessWidget {
   final String bottom;
   final bool danger;
 
+  /// Web stat cards open their list or modal; `null` keeps a plain number.
+  final VoidCallback? onTap;
+
   const ResidenceKpiTile({
     super.key,
     required this.label,
     required this.value,
     required this.bottom,
     this.danger = false,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return HandoverPanel(
+    final tile = HandoverPanel(
       borderColor: danger ? AppColors.criticalRed.withValues(alpha: 0.35) : AppColors.cardBorder,
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -50,6 +54,23 @@ class ResidenceKpiTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+    if (onTap == null) return tile;
+    // The ripple sits above the panel so the tap is visible straight away.
+    return Stack(
+      children: [
+        tile,
+        Positioned.fill(
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: ValueKey('residence-kpi-$label'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: onTap,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

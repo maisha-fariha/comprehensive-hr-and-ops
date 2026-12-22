@@ -17,6 +17,18 @@ class ClosedIncident {
   final String? reviewerInitials;
   final String? reviewerName;
 
+  /// Web table columns (ID, category, residence, severity, reported,
+  /// acknowledgement, CIR deadline).
+  final String shortId;
+  final String category;
+  final String residence;
+  final IncidentSeverity? severity;
+  final String reportedAtLabel;
+  final String reportedBy;
+  final String? acknowledgedAtLabel;
+  final DateTime? regulatoryDeadlineAt;
+  final DateTime? notificationFiledAt;
+
   const ClosedIncident({
     required this.id,
     required this.title,
@@ -26,5 +38,14 @@ class ClosedIncident {
     required this.dateLabel,
     this.reviewerInitials,
     this.reviewerName,
+    this.shortId = '',
+    this.category = '',
+    this.residence = '',
+    this.severity,
+    this.reportedAtLabel = '',
+    this.reportedBy = '',
+    this.acknowledgedAtLabel,
+    this.regulatoryDeadlineAt,
+    this.notificationFiledAt,
   });
 }

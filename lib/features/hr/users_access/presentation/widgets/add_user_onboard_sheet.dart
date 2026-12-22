@@ -8,15 +8,24 @@ import '../../../../../core/media/app_file_picker.dart';
 import '../../../clients/presentation/widgets/clients_common.dart';
 import '../../../handovers/presentation/widgets/handover_common.dart';
 import '../../data/users_access_repository.dart';
+import 'access_callout.dart';
 
 /// Web "Add User" wizard — same shell as Add Client (`ClientSheetFrame`).
 Future<bool?> showAddUserOnboardSheet(
   BuildContext context, {
   required UsersAccessRepository repository,
+  bool canCreateLogin = true,
+  bool canEditPay = true,
+  bool canAddDocuments = true,
 }) {
   return showClientSheet<bool>(
     context,
-    _AddUserOnboardSheet(repository: repository),
+    _AddUserOnboardSheet(
+      repository: repository,
+      canCreateLogin: canCreateLogin,
+      canEditPay: canEditPay,
+      canAddDocuments: canAddDocuments,
+    ),
   );
 }
 
@@ -52,7 +61,23 @@ extension on _UserStep {
 class _AddUserOnboardSheet extends StatefulWidget {
   final UsersAccessRepository repository;
 
-  const _AddUserOnboardSheet({required this.repository});
+  /// Web `canCreateLogin` — `users:write`. Without it the login switch is
+  /// locked off; an administrator can give them a login later.
+  final bool canCreateLogin;
+
+  /// Web `payEditable` — `payroll:write`. Without it pay fields are hidden
+  /// and not required.
+  final bool canEditPay;
+
+  /// `documents:write` — without it Add Document is hidden.
+  final bool canAddDocuments;
+
+  const _AddUserOnboardSheet({
+    required this.repository,
+    this.canCreateLogin = true,
+    this.canEditPay = true,
+    this.canAddDocuments = true,
+  });
 
   @override
   State<_AddUserOnboardSheet> createState() => _AddUserOnboardSheetState();
@@ -116,6 +141,8 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
   bool _loadingLookups = true;
   String? _banner;
   Map<String, String> _errors = {};
+  String? _emailTaken;
+  String _emailChecked = '';
 
   String? _photoPath;
   final _firstName = TextEditingController();
@@ -157,7 +184,7 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
   final List<({String name, String path})> _documents = [];
 
   List<({String id, String name, String code})> _roles = const [];
-  bool _createLogin = true;
+  late bool _createLogin = widget.canCreateLogin;
   bool _sendInvite = true;
   final _temporaryPassword = TextEditingController();
 
@@ -229,7 +256,7 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
         return _emergencyName.text.trim().isNotEmpty &&
             _emergencyPhone.text.trim().isNotEmpty;
       case _UserStep.employment:
-        return _roleIds.isNotEmpty && _hireDate.isNotEmpty;
+        return (!_createLogin || _roleIds.isNotEmpty) && _hireDate.isNotEmpty;
       case _UserStep.residence:
         return _residenceIds.isNotEmpty && _primaryResidenceId.isNotEmpty;
       case _UserStep.compliance:
@@ -279,6 +306,31 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
     }
   }
 
+  /// Web blur check — `GET /users/email-available` flags a taken email on
+  /// step 1 before the user reaches Save.
+  Future<void> _checkEmail() async {
+    final email = _email.text.trim();
+    final key = email.toLowerCase();
+    if (email.isEmpty || !email.contains('@') || key == _emailChecked) return;
+    final result = await widget.repository.emailAvailable(email);
+    if (!mounted || _email.text.trim().toLowerCase() != key) return;
+    result.when(
+      success: (r) => setState(() {
+        _emailChecked = key;
+        _emailTaken = r.available
+            ? null
+            : r.login
+                ? 'A login with this email already exists.'
+                : r.employee
+                    ? 'An employee with this email already exists.'
+                    : 'This email is already in use.';
+        _errors = {..._errors}..remove('email');
+        if (_emailTaken != null) _errors['email'] = _emailTaken!;
+      }),
+      failure: (_) {},
+    );
+  }
+
   Map<String, String> _validateStep(_UserStep step) {
     final errors = <String, String>{};
     switch (step) {
@@ -291,6 +343,9 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
         }
         if (_email.text.trim().isEmpty) {
           errors['email'] = 'Email is required.';
+        } else if (_emailTaken != null &&
+            _emailChecked == _email.text.trim().toLowerCase()) {
+          errors['email'] = _emailTaken!;
         }
       case _UserStep.emergency:
         if (_emergencyName.text.trim().isEmpty) {
@@ -302,12 +357,14 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
               'Emergency contact phone is required.';
         }
       case _UserStep.employment:
-        if (_roleIds.isEmpty) {
+        // Web: a role is only asked for when the person gets a login.
+        if (_createLogin && _roleIds.isEmpty) {
           errors['roleIds'] = 'Add at least one staff role.';
         }
         if (_hireDate.isEmpty) {
           errors['hireDate'] = 'Hire date is required.';
         }
+        if (!widget.canEditPay) break;
         if (_paymentBasis == 'hourly_based' &&
             _numOrNull(_hourlyRate.text) == null) {
           errors['hourlyRate'] = 'Hourly rate is required.';
@@ -432,12 +489,14 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
         if (_alternativeContact.text.trim().isNotEmpty)
           'altPhone': _alternativeContact.text.trim(),
       },
-      if (_paymentBasis == 'hourly_based' &&
+      if (widget.canEditPay &&
+          _paymentBasis == 'hourly_based' &&
           _numOrNull(_hourlyRate.text) != null)
         'hourlyRate': _numOrNull(_hourlyRate.text),
     };
 
-    final config = _employmentConfig();
+    // Web `e5`: no pay figures are sent without payroll access.
+    final config = widget.canEditPay ? _employmentConfig() : null;
     final body = <String, dynamic>{
       'staff': staff,
       if (_addToQuickBooks) 'addToQuickBooks': true,
@@ -448,7 +507,7 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
         ],
     };
 
-    if (_createLogin) {
+    if (_createLogin && widget.canCreateLogin) {
       body['account'] = {
         'email': email,
         'name': '$first $last'.trim(),
@@ -730,14 +789,27 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
           error: _errors['lastName'],
         ),
         _gap,
-        ClientInput(
-          label: 'Email',
-          required: true,
-          controller: _email,
-          enabled: !_saving,
-          keyboardType: TextInputType.emailAddress,
-          helper: 'Must be unique within your organization.',
-          error: _errors['email'],
+        Focus(
+          onFocusChange: (focused) {
+            if (!focused) _checkEmail();
+          },
+          child: ClientInput(
+            label: 'Email',
+            required: true,
+            controller: _email,
+            enabled: !_saving,
+            keyboardType: TextInputType.emailAddress,
+            helper: 'Must be unique within your organization.',
+            error: _errors['email'],
+            onChanged: (_) {
+              if (_emailTaken != null || _errors.containsKey('email')) {
+                setState(() {
+                  _emailTaken = null;
+                  _errors = {..._errors}..remove('email');
+                });
+              }
+            },
+          ),
         ),
         _gap,
         ClientInput(
@@ -820,6 +892,8 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
           title: _UserStep.employment.label,
           description: _UserStep.employment.description,
         ),
+        // Web shows the role only once the person gets a login.
+        if (_createLogin) ...[
         _gap,
         clientFieldLabel(context, 'Staff Role', required: true),
         Text(
@@ -851,6 +925,7 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
           ],
         ),
         clientFieldHelper(context, error: _errors['roleIds']),
+        ],
         _gap,
         ClientSelect(
           label: 'Employment Type',
@@ -922,7 +997,10 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
         ),
         if (_paymentBasis.isNotEmpty) ...[
           _gap,
-          _employmentConfigPanel(),
+          if (widget.canEditPay)
+            _employmentConfigPanel()
+          else
+            AccessCallout.payroll,
         ],
         _gap,
         ClientSwitchTile(
@@ -1194,7 +1272,9 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
           ),
         ),
         _gap,
-        if (_documents.isEmpty)
+        if (_documents.isEmpty && !widget.canAddDocuments)
+          AccessCallout.documents
+        else if (_documents.isEmpty)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 28),
             decoration: BoxDecoration(
@@ -1221,12 +1301,14 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
                     : () => setState(() => _documents.remove(doc)),
               ),
             ),
-        const SizedBox(height: 8),
-        HandoverButton(
-          label: 'Add Document',
-          icon: Icons.add,
-          onPressed: _saving ? null : _pickDocument,
-        ),
+        if (widget.canAddDocuments) ...[
+          const SizedBox(height: 8),
+          HandoverButton(
+            label: 'Add Document',
+            icon: Icons.add,
+            onPressed: _saving ? null : _pickDocument,
+          ),
+        ],
       ],
     );
   }
@@ -1242,11 +1324,12 @@ class _AddUserOnboardSheetState extends State<_AddUserOnboardSheet> {
         _gap,
         ClientSwitchTile(
           label: 'Create a login',
-          description:
-              'Leave this off for an employee who does not use the system.',
+          description: widget.canCreateLogin
+              ? 'Leave this off for an employee who does not use the system.'
+              : 'Needs permission to manage users. Add the employee now; an administrator can give them a login afterwards.',
           value: _createLogin,
           bordered: true,
-          onChanged: _saving
+          onChanged: _saving || !widget.canCreateLogin
               ? null
               : (v) => setState(() {
                     _createLogin = v;

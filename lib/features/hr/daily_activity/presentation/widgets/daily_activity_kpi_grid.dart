@@ -3,12 +3,23 @@ import 'package:gems_responsive/gems_responsive.dart';
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../domain/entities/daily_activity.dart';
+import '../../../../../core/widgets/stat_card_tap.dart';
 
 /// The four web KPI tiles, fed by the registry's `meta.summary`.
 class DailyActivityKpiGrid extends StatelessWidget {
   final DailyActivityStats stats;
 
-  const DailyActivityKpiGrid({super.key, required this.stats});
+  /// Web links: Today's Activities → today's list, Pending Review → the
+  /// pending-review list. The other two cards stay plain numbers.
+  final VoidCallback? onToday;
+  final VoidCallback? onPendingReview;
+
+  const DailyActivityKpiGrid({
+    super.key,
+    required this.stats,
+    this.onToday,
+    this.onPendingReview,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +36,7 @@ class DailyActivityKpiGrid extends StatelessWidget {
         row(
           _Tile(
             key: const ValueKey('daily-activity-kpi-today'),
+            onTap: onToday,
             icon: Icons.monitor_heart_outlined,
             tone: AppColors.secondaryTeal,
             toneBackground: AppColors.quickActionCreateShiftBg,
@@ -55,6 +67,7 @@ class DailyActivityKpiGrid extends StatelessWidget {
           ),
           _Tile(
             key: const ValueKey('daily-activity-kpi-pending'),
+            onTap: onPendingReview,
             icon: Icons.assignment_turned_in_outlined,
             tone: AppColors.urgentAmber,
             toneBackground: AppColors.urgentBackground,
@@ -70,6 +83,7 @@ class DailyActivityKpiGrid extends StatelessWidget {
 
 class _Tile extends StatelessWidget {
   final IconData icon;
+  final VoidCallback? onTap;
   final Color tone;
   final Color toneBackground;
   final int value;
@@ -78,6 +92,7 @@ class _Tile extends StatelessWidget {
 
   const _Tile({
     super.key,
+    this.onTap,
     required this.icon,
     required this.tone,
     required this.toneBackground,
@@ -94,7 +109,7 @@ class _Tile extends StatelessWidget {
           fontSize: ResponsiveHelper.getResponsiveFontSize(context, size),
           color: color,
         );
-    return Container(
+    final tile = Container(
       padding: ResponsiveHelper.getResponsivePadding(context, all: 14),
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
@@ -134,6 +149,10 @@ class _Tile extends StatelessWidget {
           Text(caption, style: text(12, FontWeight.w400, AppColors.textMuted)),
         ],
       ),
+    );
+    return StatCardTap(
+      onTap: onTap,
+      child: tile,
     );
   }
 }

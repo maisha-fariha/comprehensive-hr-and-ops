@@ -17,8 +17,9 @@ import '../controllers/incidents_controller.dart';
 import '../widgets/add_investigation_note_sheet.dart';
 import '../widgets/closed_incident_card.dart';
 import '../widgets/create_incident_button.dart';
-import '../widgets/incident_stat_tile_row.dart';
 import '../widgets/incidents_filters_bar.dart';
+import '../widgets/incidents_web_stats.dart';
+import '../widgets/serious_incidents_sheet.dart';
 import '../widgets/investigation_incident_card.dart';
 import '../widgets/investigation_summary_sheet.dart';
 import '../widgets/open_incident_card.dart';
@@ -194,22 +195,19 @@ class IncidentsListPage extends StatelessWidget {
         SizedBox(height: ResponsiveHelper.getResponsiveHeight(context, 12));
     final gap8 =
         SizedBox(height: ResponsiveHelper.getResponsiveHeight(context, 8));
-    final status = controller.statusFilter.value;
-    final stats = switch (status) {
-      IncidentListStatus.open => board.open.stats,
-      IncidentListStatus.investigating => board.underReview.stats,
-      IncidentListStatus.closed => board.closed.stats,
-      null => board.open.stats,
-    };
+    // Web tabs: Active (open + investigating), Reported by Me, Closed.
+    final closedTab = controller.tab.value == 'closed';
+    var status = controller.statusFilter.value;
+    if (closedTab) status = IncidentListStatus.closed;
     final openCount = board.open.activeCount;
     final reviewCount = board.underReview.investigationCount;
     final closedCount = board.closed.incidents.length;
-    final totalCount = openCount + reviewCount + closedCount;
+    final totalCount = openCount + reviewCount;
     final title = switch (status) {
       IncidentListStatus.open => 'Open Incidents',
       IncidentListStatus.investigating => 'Investigating',
       IncidentListStatus.closed => 'Closed Incidents',
-      null => 'All Incidents',
+      null => 'Active Incidents',
     };
     final badgeCount = switch (status) {
       IncidentListStatus.open => openCount,
@@ -256,10 +254,23 @@ class IncidentsListPage extends StatelessWidget {
         onClearFilters: controller.clearFilters,
       ),
       gap12,
-      if (stats.isNotEmpty) ...[
-        IncidentStatTileRow(stats: stats),
-        gap12,
-      ],
+      IncidentsWebStats(
+        counts: board.counts,
+        onOpen: () => controller.showActiveStatus(IncidentListStatus.open),
+        onInvestigating: () =>
+            controller.showActiveStatus(IncidentListStatus.investigating),
+        onSerious: () => showSeriousIncidentsSheet(
+          context,
+          onOpenIncident: (id) => _openDetails(controller, id),
+        ),
+        onClosed: () => controller.setTab('closed'),
+      ),
+      gap12,
+      _IncidentTabs(
+        value: controller.tab.value,
+        onChanged: controller.setTab,
+      ),
+      gap12,
       _SectionHeader(
         title: title,
         badgeCount: badgeCount,
@@ -301,7 +312,8 @@ class IncidentsListPage extends StatelessWidget {
           ),
           gap8,
         ],
-      if (status == null || status == IncidentListStatus.closed)
+      // Closed incidents leave the Active tab and live under Closed (web).
+      if (status == IncidentListStatus.closed)
         for (final incident in board.closed.incidents) ...[
           GestureDetector(
             key: ValueKey('incident-closed-${incident.id}'),
@@ -499,6 +511,65 @@ class _IncidentsError extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Web tabs: Active, Reported by Me, Closed.
+class _IncidentTabs extends StatelessWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  const _IncidentTabs({required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    const tabs = [
+      ('all', 'Active'),
+      ('mine', 'Reported by Me'),
+      ('closed', 'Closed'),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Row(
+        children: [
+          for (final (id, label) in tabs)
+            Expanded(
+              child: InkWell(
+                key: ValueKey('incident-tab-$id'),
+                borderRadius: BorderRadius.circular(9),
+                onTap: () => onChanged(id),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(
+                    color: value == id
+                        ? AppColors.scaffoldBackground
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Outfit',
+                      fontSize: 12.5,
+                      fontWeight:
+                          value == id ? FontWeight.w600 : FontWeight.w500,
+                      color: value == id
+                          ? AppColors.textHeading
+                          : AppColors.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

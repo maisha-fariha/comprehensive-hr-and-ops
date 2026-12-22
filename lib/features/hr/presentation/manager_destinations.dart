@@ -101,7 +101,10 @@ List<ManagerDestination> managerDestinations() {
         keywords: const ['home', 'overview'],
         inMoreMenu: false,
       ),
-    if (can('users:read') || can('roles:read'))
+    if (can('users:read') ||
+        can('roles:read') ||
+        can('staff:update') ||
+        can('staff:write'))
       ManagerDestination(
         title: 'Users & Access',
         subtitle: 'Accounts, roles and permission grants',
@@ -110,12 +113,17 @@ List<ManagerDestination> managerDestinations() {
         iconColor: AppColors.nightPurple,
         open: () => openPermittedPage(
           title: 'Users & Access',
-          anyOf: const ['users:read', 'roles:read'],
+          anyOf: const [
+            'users:read',
+            'roles:read',
+            'staff:update',
+            'staff:write',
+          ],
           builder: () => const UsersAccessPage(),
         ),
         keywords: const ['users', 'roles', 'permissions', 'access', 'rbac'],
       ),
-    if (can('residences'))
+    if (can('residences:read'))
       ManagerDestination(
         title: 'Residences',
         subtitle: 'Homes, capacity & rooms',
@@ -336,7 +344,8 @@ List<ManagerDestination> managerDestinations() {
         keywords: const ['training', 'course', 'courses', 'certificate', 'quiz', 'assignment', 'learning'],
       ),
     if (can('payroll:read', module: 'payroll') ||
-        can('finance:read', module: 'payroll'))
+        can('finance:read', module: 'payroll') ||
+        can('billing:read', module: 'payroll'))
       ManagerDestination(
         title: 'Finance & Payroll',
         subtitle: 'Overview, pay runs, residence P&L & claims',
@@ -345,7 +354,7 @@ List<ManagerDestination> managerDestinations() {
         iconColor: AppColors.urgentAmber,
         open: () => openPermittedPage(
           title: 'Finance & Payroll',
-          anyOf: const ['payroll:read', 'finance:read'],
+          anyOf: const ['payroll:read', 'finance:read', 'billing:read'],
           builder: () => const FinancePage(),
         ),
         keywords: const [
@@ -408,7 +417,9 @@ List<ManagerDestination> managerDestinations() {
         ),
         keywords: const ['messages', 'chat', 'announcements'],
       ),
-    if (can('tickets:view_own') || can('tickets:view_tenant'))
+    // Web checks the `tickets` plan module on the page.
+    if (can('tickets:view_own', module: 'tickets') ||
+        can('tickets:view_tenant', module: 'tickets'))
       ManagerDestination(
         title: 'Support & Tickets',
         subtitle: 'Tenant support requests and replies',
@@ -422,7 +433,9 @@ List<ManagerDestination> managerDestinations() {
         ),
         keywords: const ['support', 'tickets', 'helpdesk', 'help'],
       ),
-    if (can('dashboard:read') || can('notifications:read'))
+    // Web: no permission; shown when the AI add-on is on.
+    if (Get.isRegistered<UserSession>() &&
+        Get.find<UserSession>().hasAddon('ai_drafting'))
       ManagerDestination(
         title: 'AI Alerts & Insights',
         subtitle:
@@ -432,7 +445,7 @@ List<ManagerDestination> managerDestinations() {
         iconColor: AppColors.nightPurple,
         open: () => openPermittedPage(
           title: 'AI Alerts & Insights',
-          anyOf: const ['dashboard:read', 'notifications:read'],
+          anyOf: const [],
           builder: () => const AiAlertsPage(),
         ),
         keywords: const [

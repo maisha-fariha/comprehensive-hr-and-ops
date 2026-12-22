@@ -52,6 +52,10 @@ class SchedulingRepositoryImpl implements SchedulingRepository {
     final month = monthOf ?? DateTime(anchor.year, anchor.month, 1);
     final monthStart = DateTime(month.year, month.month, 1);
     final monthEnd = DateTime(month.year, month.month + 1, 0);
+    // Web Month grid also shows the leading / trailing days of the
+    // neighbouring months (Sunday-first rows), so fetch the whole grid.
+    final gridStart = monthStart.subtract(Duration(days: monthStart.weekday % 7));
+    final gridEnd = monthEnd.add(Duration(days: 6 - (monthEnd.weekday % 7)));
 
     // All shifts must paginate like Week/Month — a single `limit: 50` page
     // truncated the list vs web (e.g. 50 of 54).
@@ -60,8 +64,8 @@ class SchedulingRepositoryImpl implements SchedulingRepository {
       path: ApiEndpoints.shifts,
       query: {
         if (span != ScheduleSpan.list) ...{
-          'from': span == ScheduleSpan.month ? _ymd(monthStart) : from,
-          'to': span == ScheduleSpan.month ? _ymd(monthEnd) : to,
+          'from': span == ScheduleSpan.month ? _ymd(gridStart) : from,
+          'to': span == ScheduleSpan.month ? _ymd(gridEnd) : to,
         },
         'residenceId': ?scopedResidenceId,
         if (mine) 'mine': true,
@@ -175,8 +179,25 @@ class SchedulingRepositoryImpl implements SchedulingRepository {
         declinedSwapsBody: results[3].value,
         weekOf: anchor,
         selectedDay: selectedDay,
+        // Monthly staff hours count only the active month, not the
+        // neighbouring days shown on the grid.
+        hoursBody: span == ScheduleSpan.month
+            ? [
+                for (final row in week)
+                  if (_inMonth(row, monthStart, monthEnd)) row,
+              ]
+            : null,
       ),
     );
+  }
+
+  static bool _inMonth(dynamic row, DateTime monthStart, DateTime monthEnd) {
+    if (row is! Map) return false;
+    final starts = JsonCodec.dateTime(row['startsAt']);
+    if (starts == null) return false;
+    final wall = TenantClock.wallOf(starts);
+    final day = DateTime(wall.year, wall.month, wall.day);
+    return !day.isBefore(monthStart) && !day.isAfter(monthEnd);
   }
 
   /// Client-side guard so filters still apply when the API ignores the
@@ -261,37 +282,52 @@ class SchedulingRepositoryImpl implements SchedulingRepository {
         !Get.find<UserSession>().canReadStaffList) {
       return Result.success(const []);
     }
-    final result = await _api.get(
-      ApiEndpoints.staff,
-      query: {
-        'page': 1,
-        'limit': _pageSize,
-        if (residenceId != null && residenceId.isNotEmpty)
-          'residenceId': residenceId,
-      },
-      silent: true,
-    );
-    return result.when(
-      success: (body) async {
-        var options = SchedulingMapper.staffFrom(body);
-        // Defense in depth: keep only staff linked to the selected home when
-        // the API still returns a wider directory.
-        if (residenceId != null && residenceId.isNotEmpty) {
-          final scoped = [
-            for (final o in options)
-              if (o.residenceIds.contains(residenceId)) o,
-          ];
-          // Prefer the scoped list when we could resolve residence links;
-          // otherwise trust the residenceId-filtered API payload.
-          if (scoped.isNotEmpty ||
-              options.any((o) => o.residenceIds.isNotEmpty)) {
-            options = scoped;
-          }
-        }
-        return Result.success(options);
-      },
-      failure: (error) async => Result.failure(error),
-    );
+    // Web `useStaffOptions`: GET /staff for EVERYONE (all pages, no residence
+    // filter), then narrow in the client. Filtering server-side with
+    // `residenceId` would drop staff with no residence, who may work anywhere.
+    final all = <ShiftStaffOption>[];
+    for (var page = 1; page <= 20; page++) {
+      final result = await _api.get(
+        ApiEndpoints.staff,
+        query: {'page': page, 'limit': _pageSize},
+        silent: true,
+      );
+      if (result.isFailure) {
+        if (page == 1) return Result.failure(result.error!);
+        break;
+      }
+      final batch = SchedulingMapper.staffFrom(result.value);
+      all.addAll(batch);
+      final rawCount = JsonCodec.unwrapList(result.value).length;
+      if (rawCount < _pageSize) break;
+    }
+    final seen = <String>{};
+    var options = [
+      for (final o in all)
+        if (seen.add(o.id)) o,
+    ];
+    if (residenceId != null && residenceId.isNotEmpty) {
+      options = [
+        for (final o in options)
+          if (o.residenceIds.contains(residenceId))
+            o
+          else if (o.residenceIds.isEmpty)
+            ShiftStaffOption(
+              id: o.id,
+              name: o.name,
+              detail: [
+                if (o.role != null && o.role!.isNotEmpty) o.role!,
+                'Unassigned, any residence',
+              ].join(' · '),
+              initials: o.initials,
+              role: o.role,
+              categoryId: o.categoryId,
+              residenceLabel: 'Unassigned, any residence',
+              residenceIds: o.residenceIds,
+            ),
+      ];
+    }
+    return Result.success(options);
   }
 
   @override

@@ -109,6 +109,9 @@ abstract final class StaffMedicationMapper {
       overdueCount: overdueSummary ?? (overdueFromOcc > 0 ? overdueFromOcc : null),
       unscheduledCount: unscheduledSummary,
       complianceRate: complianceRate,
+      scheduledAdministered: JsonCodec.integer(
+        summary['scheduledAdministered'],
+      ),
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:gems_responsive/gems_responsive.dart';
 import '../../../../../core/constants/app_colors.dart';
 import '../../domain/entities/task_stat.dart';
 import '../../domain/entities/tasks_compliance_enums.dart';
+import '../../../../../core/widgets/stat_card_tap.dart';
 
 class _TaskStatStyle {
   final IconData icon;
@@ -57,7 +58,10 @@ const Map<TaskStatTag, _TaskStatStyle> _taskStatStyles = {
 class TaskStatsGrid extends StatelessWidget {
   final List<TaskStat> stats;
 
-  const TaskStatsGrid({super.key, required this.stats});
+  /// Web: a card that links or explains itself; `null` keeps a plain number.
+  final VoidCallback? Function(TaskStat stat)? onTapOf;
+
+  const TaskStatsGrid({super.key, required this.stats, this.onTapOf});
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +81,8 @@ class TaskStatsGrid extends StatelessWidget {
       itemBuilder: (context, index) {
         final stat = stats[index];
         final style = _taskStatStyles[stat.tag]!;
-        return _TaskStatTile(
+        final onTap = onTapOf?.call(stat);
+        final tile = _TaskStatTile(
           icon: style.icon,
           color: style.color,
           background: style.background,
@@ -86,6 +91,11 @@ class TaskStatsGrid extends StatelessWidget {
           badge: stat.badge,
           badgeBackground: style.badgeBackground,
           badgeForeground: style.badgeForeground,
+        );
+        return StatCardTap(
+          inkKey: ValueKey('task-stat-${stat.id}'),
+          onTap: onTap,
+          child: tile,
         );
       },
     );

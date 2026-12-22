@@ -313,8 +313,39 @@ class AttendanceController extends BaseController<AttendanceRecordPage> {
   }
 
   void selectWeek(DateTime day) {
-    week.value = AttendanceWeek.containing(day);
+    week.value = AttendanceWeek.containing(day, mode: week.value.mode);
     weekChosen.value = true;
+    _reload();
+  }
+
+  /// Web Day / Week / Month switch: stays on today when today is in the
+  /// window shown, otherwise on the window's first day.
+  void setPeriodMode(AttendancePeriodMode mode) {
+    if (week.value.mode == mode) return;
+    final now = DateTime.now();
+    final anchor = week.value.contains(now) ? now : week.value.start;
+    week.value = AttendanceWeek.containing(anchor, mode: mode);
+    weekChosen.value = true;
+    _reload();
+  }
+
+  /// Web "Go to today" / "This week" / "This month".
+  void goToCurrentPeriod() => selectWeek(DateTime.now());
+
+  /// Web `K`: a status, a residence, or a window other than this week.
+  bool get hasActiveFilters =>
+      status.value != null ||
+      residenceId.value != null ||
+      (weekChosen.value &&
+          (week.value.mode != AttendancePeriodMode.week ||
+              week.value != AttendanceWeek.containing(DateTime.now())));
+
+  /// Web "Clear filters": status, residence and the window reset.
+  void clearFilters() {
+    status.value = null;
+    residenceId.value = null;
+    week.value = AttendanceWeek.containing(DateTime.now());
+    weekChosen.value = false;
     _reload();
   }
 

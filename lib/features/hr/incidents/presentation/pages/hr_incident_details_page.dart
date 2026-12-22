@@ -19,6 +19,8 @@ import '../../../../staff/incidents/presentation/widgets/staff_incidents_header.
 import '../../domain/repositories/incidents_repository.dart';
 import '../widgets/incident_witness_statements_card.dart';
 import 'incident_creation_page.dart';
+import '../../../../staff/incidents/domain/entities/incident_detail.dart';
+import '../widgets/incident_email_report_sheet.dart';
 
 /// Manager Incident Details — the web incidents "View" modal: details,
 /// description, witness statements, report form / summary PDF, status,
@@ -85,6 +87,18 @@ class _HrIncidentDetailsBodyState extends State<_HrIncidentDetailsBody> {
   Future<void> _acknowledge() async {
     await _controller.acknowledge();
     _changed = true;
+  }
+
+  /// Web "Email report" — the send is then listed on the timeline.
+  Future<void> _emailReport(String? reference) async {
+    final sent = await showIncidentEmailReportSheet(
+      context,
+      incidentId: widget.incidentId,
+      reference: reference,
+    );
+    if (sent && mounted) {
+      await _controller.loadDetail(widget.incidentId, force: true);
+    }
   }
 
   Future<void> _edit() async {
@@ -180,11 +194,13 @@ class _HrIncidentDetailsBodyState extends State<_HrIncidentDetailsBody> {
             pdfBusy: _controller.isOpeningCirPdf.value,
             onPrint: _controller.printCirPdf,
             onDownload: _controller.shareCirPdf,
+            onEmail: () => _emailReport(_reference(detail)),
           )
         else
           _IncidentSummaryCard(
             busy: _controller.isOpeningCirPdf.value,
             onDownload: _controller.shareCirPdf,
+            onEmail: () => _emailReport(_reference(detail)),
           ),
         gap,
         IncidentStatusAckSection(
@@ -217,12 +233,24 @@ class _HrIncidentDetailsBodyState extends State<_HrIncidentDetailsBody> {
   }
 }
 
+String? _reference(IncidentDetail detail) {
+  final code = detail.incidentCode.trim();
+  if (code.isNotEmpty) return code;
+  final short = detail.shortIdLabel.replaceFirst('#', '').trim();
+  return short.isEmpty ? null : short;
+}
+
 /// Web "Incident summary" card, shown when no statutory form was filed.
 class _IncidentSummaryCard extends StatelessWidget {
   final bool busy;
+  final VoidCallback onEmail;
   final VoidCallback onDownload;
 
-  const _IncidentSummaryCard({required this.busy, required this.onDownload});
+  const _IncidentSummaryCard({
+    required this.busy,
+    required this.onDownload,
+    required this.onEmail,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -257,6 +285,21 @@ class _IncidentSummaryCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('incident-email-report'),
+            onPressed: onEmail,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.textHeading,
+              side: const BorderSide(color: AppColors.cardBorder),
+              textStyle: const TextStyle(
+                fontFamily: 'Outfit',
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            icon: const Icon(Icons.mail_outline_rounded, size: 16),
+            label: const Text('Email report'),
+          ),
+          const SizedBox(height: 8),
           FilledButton.icon(
             key: const ValueKey('incident-summary-pdf'),
             onPressed: busy ? null : onDownload,

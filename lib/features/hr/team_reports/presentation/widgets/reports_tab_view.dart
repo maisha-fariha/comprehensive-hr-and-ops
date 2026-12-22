@@ -57,6 +57,9 @@ class ReportsTabView extends StatelessWidget {
   final ReportsTabOverview overview;
   final VoidCallback? onFilterTap;
   final ValueChanged<AvailableReportItem>? onExportReport;
+
+  /// Web export permission per report; without it the card has no export.
+  final bool Function(AvailableReportItem report)? canExport;
   final ValueChanged<ReportExportItem>? onDownloadExport;
 
   const ReportsTabView({
@@ -64,6 +67,7 @@ class ReportsTabView extends StatelessWidget {
     required this.overview,
     this.onFilterTap,
     this.onExportReport,
+    this.canExport,
     this.onDownloadExport,
   });
 
@@ -116,7 +120,8 @@ class ReportsTabView extends StatelessWidget {
             if (i > 0) SizedBox(height: cardGap),
             AvailableReportCard(
               item: overview.availableReports[i],
-              onTap: onExportReport == null
+              onTap: onExportReport == null ||
+                      canExport?.call(overview.availableReports[i]) == false
                   ? null
                   : () => onExportReport!(overview.availableReports[i]),
             ),

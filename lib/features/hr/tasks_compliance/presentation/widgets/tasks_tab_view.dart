@@ -9,6 +9,8 @@ import 'task_analytics_section.dart';
 import 'task_list_tile.dart';
 import 'task_stats_grid.dart';
 import 'tasks_list_segment_bar.dart';
+import '../../../../../core/widgets/stat_card_tap.dart';
+import '../../../../../core/widgets/stat_explain_sheet.dart';
 
 /// Body content of Task Management: KPIs, charts, tabs, filters, list.
 class TasksTabView extends StatefulWidget {
@@ -41,6 +43,9 @@ class _TasksTabViewState extends State<TasksTabView> {
   String _status = 'All Status';
   String _priority = 'All Priorities';
   String _type = 'All Types';
+
+  /// The Pending card scrolls here once it sets the filter.
+  final _listKey = GlobalKey();
 
   @override
   void dispose() {
@@ -133,6 +138,21 @@ class _TasksTabViewState extends State<TasksTabView> {
     });
   }
 
+  /// Web popover "How today's completion is worked out".
+  void _explainCompletion(TasksComplianceOverview overview) {
+    final a = overview.taskAnalytics;
+    showStatExplainSheet(
+      context,
+      title: "How today's completion is worked out",
+      rows: [
+        ('Tasks due today', '${a.todayDue}'),
+        ('Completed', '${a.todayCompleted}'),
+      ],
+      note:
+          'Completion is the tasks completed today as a share of the tasks due today.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final overview = widget.overview;
@@ -173,11 +193,31 @@ class _TasksTabViewState extends State<TasksTabView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TaskStatsGrid(stats: overview.taskStats),
+        TaskStatsGrid(
+          stats: overview.taskStats,
+          // Web: Today's Completion explains itself; Pending opens the open
+          // tasks. Overdue and Recurring stay plain numbers.
+          onTapOf: (stat) => switch (stat.id) {
+            'today-completion' when overview.taskAnalytics.todayDue > 0 =>
+              () => _explainCompletion(overview),
+            'pending' => () {
+                if (_segment != TasksListSegment.tasksDue ||
+                    _status != 'Pending') {
+                  setState(() {
+                    _segment = TasksListSegment.tasksDue;
+                    _status = 'Pending';
+                  });
+                }
+                revealStatList(_listKey);
+              },
+            _ => null,
+          },
+        ),
         SizedBox(height: sectionGap),
         TaskAnalyticsSection(analytics: overview.taskAnalytics),
         SizedBox(height: sectionGap),
         TasksListSegmentBar(
+          key: _listKey,
           selected: _segment,
           reviewQueueCount: overview.reviewQueueCount,
           recurringCount: overview.recurringCount,

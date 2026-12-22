@@ -8,6 +8,7 @@ import '../../../handovers/presentation/widgets/handover_common.dart';
 import '../../data/mappers/compliance_mapper.dart';
 import '../controllers/compliance_controller.dart';
 import '../widgets/compliance_common.dart';
+import '../../../../../core/widgets/stat_explain_sheet.dart';
 
 class ComplianceOverviewView extends StatelessWidget {
   final ComplianceController controller;
@@ -84,10 +85,33 @@ class ComplianceOverviewView extends StatelessWidget {
               runSpacing: 10,
               children: [
                 ComplianceStatChip(
+                  key: const ValueKey('compliance-audit-readiness'),
                   label: 'Audit Readiness',
                   value: '${o.score.toStringAsFixed(0)}%',
                   note: ComplianceMapper.readinessTone(o.score),
                   accent: AppColors.activeGreen,
+                  // Web popover "What audit readiness is made from".
+                  onTap: b.isEmpty
+                      ? null
+                      : () => showStatExplainSheet(
+                            context,
+                            title: 'What audit readiness is made from',
+                            rows: [
+                              for (final (label, key) in const [
+                                ('Expired documents', 'expiredDocuments'),
+                                ('Open incidents', 'openIncidents'),
+                                ('Open findings', 'openFindings'),
+                                ('Incomplete training', 'incompleteTraining'),
+                                (
+                                  'Medication refills needed',
+                                  'medicationRefillNeeded',
+                                ),
+                              ])
+                                (label, '${n(key)}'),
+                            ],
+                            note:
+                                'These are the items the score is worked out from.',
+                          ),
                 ),
                 ComplianceStatChip(
                   label: 'Expired Documents',

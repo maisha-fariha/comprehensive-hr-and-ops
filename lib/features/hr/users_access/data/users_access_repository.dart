@@ -37,7 +37,8 @@ class UsersAccessRepository {
       if (residenceId != null && residenceId.isNotEmpty)
         'residenceId': residenceId,
       'hasLogin': ?hasLogin,
-      if (includeInactive) 'includeInactive': true,
+      // Web query key (`includeDeactivated=true`) — also returns deleted rows.
+      if (includeInactive) 'includeDeactivated': true,
     };
     final result = await _api.get(
       ApiEndpoints.usersDirectory,
@@ -274,6 +275,51 @@ class UsersAccessRepository {
     );
   }
 
+  /// Web `staffService.create` — `POST /staff`. Returns the new staff id.
+  Future<Result<String>> createStaff(Map<String, dynamic> body) async {
+    final result = await _api.post(ApiEndpoints.staff, data: body);
+    return result.when(
+      success: (body) {
+        final id = JsonCodec.stringOr(JsonCodec.unwrapMap(body)['id'], '');
+        if (id.isEmpty) {
+          return Result.failure(
+            const ApiError(message: 'The employee record was not returned.'),
+          );
+        }
+        return Result.success(id);
+      },
+      failure: (error) => Result.failure(error),
+    );
+  }
+
+  /// Web `staffService.replaceResidences` — `PUT /staff/:id/residences`.
+  /// Needs staff:update, not users:write, and is where the primary
+  /// residence is kept.
+  Future<Result<void>> replaceStaffResidences({
+    required String staffId,
+    required List<String> residenceIds,
+    String? primaryResidenceId,
+  }) async {
+    final id = _cleanId(staffId);
+    if (id.isEmpty) {
+      return Result.failure(const ApiError(message: 'Missing staff id.'));
+    }
+    final result = await _api.put(
+      '${ApiEndpoints.staffById(id)}/residences',
+      data: {
+        'residenceIds': residenceIds,
+        if (primaryResidenceId != null &&
+            primaryResidenceId.isNotEmpty &&
+            residenceIds.contains(primaryResidenceId))
+          'primaryResidenceId': primaryResidenceId,
+      },
+    );
+    return result.when(
+      success: (_) => Result.success(null),
+      failure: (error) => Result.failure(error),
+    );
+  }
+
   String _cleanId(String raw) {
     final trimmed = raw.trim();
     if (trimmed.startsWith('staff:')) {
@@ -314,6 +360,61 @@ class UsersAccessRepository {
 
   Future<Result<void>> reactivateUser(String userId) async {
     final result = await _api.post(ApiEndpoints.userReactivate(userId));
+    return result.when(
+      success: (_) => Result.success(null),
+      failure: (error) => Result.failure(error),
+    );
+  }
+
+  /// Web `GET /users/email-available?email=` → `{available, login, employee}`.
+  Future<Result<({bool available, bool login, bool employee})>>
+      emailAvailable(String email) async {
+    final result = await _api.get(
+      ApiEndpoints.usersEmailAvailable,
+      query: {'email': email.trim()},
+      silent: true,
+    );
+    return result.when(
+      success: (body) {
+        final m = JsonCodec.unwrapMap(body);
+        return Result.success((
+          available: JsonCodec.boolean(m['available']) ?? true,
+          login: JsonCodec.boolean(m['login']) ?? false,
+          employee: JsonCodec.boolean(m['employee']) ?? false,
+        ));
+      },
+      failure: (error) => Result.failure(error),
+    );
+  }
+
+  /// Web "Delete": staff record first, then the login (frees the email).
+  Future<Result<void>> deleteStaff(String staffId) async {
+    final result = await _api.delete(ApiEndpoints.staffById(staffId));
+    return result.when(
+      success: (_) => Result.success(null),
+      failure: (error) => Result.failure(error),
+    );
+  }
+
+  Future<Result<void>> deleteUser(String userId) async {
+    final result = await _api.delete(ApiEndpoints.userById(userId));
+    return result.when(
+      success: (_) => Result.success(null),
+      failure: (error) => Result.failure(error),
+    );
+  }
+
+  Future<Result<void>> restoreUser(String userId) async {
+    final result = await _api.post('${ApiEndpoints.userById(userId)}/restore');
+    return result.when(
+      success: (_) => Result.success(null),
+      failure: (error) => Result.failure(error),
+    );
+  }
+
+  Future<Result<void>> restoreStaff(String staffId) async {
+    final result =
+        await _api.post('${ApiEndpoints.staffById(staffId)}/restore');
     return result.when(
       success: (_) => Result.success(null),
       failure: (error) => Result.failure(error),

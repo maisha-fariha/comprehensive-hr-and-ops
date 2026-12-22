@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../../../../../../core/constants/app_colors.dart';
 import '../../controllers/incident_creation_controller.dart';
 import '../follow_up_toggle_row.dart';
+import '../incident_client_record_card.dart';
 import '../incident_selected_client_card.dart';
 import '../wizard_form_fields.dart';
 import '../wizard_section_header.dart';
@@ -54,9 +55,22 @@ class Step2PeopleForm extends StatelessWidget {
               Obx(() {
                 final selected = controller.selectedClient.value;
                 if (selected != null) {
-                  return IncidentSelectedClientCard(
-                    client: selected,
-                    onClear: controller.clearClient,
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      IncidentSelectedClientCard(
+                        client: selected,
+                        onClear: controller.clearClient,
+                      ),
+                      IncidentClientRecordCard(
+                        name: selected.recordName,
+                        dateOfBirth: selected.dateOfBirth,
+                        gender: selected.gender,
+                        room: selected.roomNumber,
+                        residence: selected.residenceName,
+                        careLevel: selected.careLevel,
+                      ),
+                    ],
                   );
                 }
                 return Column(

@@ -69,18 +69,22 @@ class ComplianceStatChip extends StatelessWidget {
   final String? note;
   final Color? accent;
 
+  /// Web: explains itself or opens its list; `null` keeps a plain number.
+  final VoidCallback? onTap;
+
   const ComplianceStatChip({
     super.key,
     required this.label,
     required this.value,
     this.note,
     this.accent,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final color = accent ?? AppColors.secondaryTeal;
-    return Container(
+    final chip = Container(
       width: 148,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -102,6 +106,15 @@ class ComplianceStatChip extends StatelessWidget {
             Text(note!, style: handoverText(context, 11, color: AppColors.textMuted)),
           ],
         ],
+      ),
+    );
+    if (onTap == null) return chip;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: chip,
       ),
     );
   }

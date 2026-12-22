@@ -1,3 +1,5 @@
+import '../../../../../core/network/iso_date_range.dart';
+import '../../../../../core/time/tenant_clock.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -19,6 +21,9 @@ class CalendarTabView extends StatelessWidget {
   final CalendarSchedule data;
   final VoidCallback? onPreviousWeek;
   final VoidCallback? onNextWeek;
+
+  /// Web WeekStepper middle button: back to this week.
+  final VoidCallback? onThisWeek;
   final ValueChanged<CalendarDay>? onDaySelected;
 
   /// Opens a shift for editing (web `onOpenShift`); `null` when read-only.
@@ -26,16 +31,30 @@ class CalendarTabView extends StatelessWidget {
   final List<Widget> leading;
   final List<Widget> trailing;
 
+  /// Holiday name for a date (web `/holidays`), `null` when none.
+  final String? Function(DateTime date)? holidayOf;
+
   const CalendarTabView({
     super.key,
     required this.data,
+    this.holidayOf,
     this.onPreviousWeek,
     this.onNextWeek,
+    this.onThisWeek,
     this.onDaySelected,
     this.onShiftTap,
     this.leading = const [],
     this.trailing = const [],
   });
+
+  String? _selectedHoliday() {
+    for (final day in data.days) {
+      if (day.isSelected) {
+        return holidayOf?.call(day.date);
+      }
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -74,11 +93,28 @@ class CalendarTabView extends StatelessWidget {
                     monthLabel: data.monthLabel,
                     onPrevious: onPreviousWeek,
                     onNext: onNextWeek,
+                    onThisWeek: onThisWeek,
+                    weekOffset: data.days.isEmpty
+                        ? 0
+                        : (DateTime(
+                                    data.days.first.date.year,
+                                    data.days.first.date.month,
+                                    data.days.first.date.day,
+                                  )
+                                      .difference(
+                                        IsoDateRange.startOfWeek(
+                                          TenantClock.now(),
+                                        ),
+                                      )
+                                      .inDays /
+                                  7)
+                              .round(),
                   ),
                   SizedBox(height: ResponsiveHelper.getResponsiveHeight(context, 16)),
                   _WeekStrip(
                     days: data.days,
                     onDaySelected: onDaySelected,
+                    holidayOf: holidayOf,
                   ),
                 ],
               ),
@@ -94,6 +130,9 @@ class CalendarTabView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _HolidayBanner(
+                  name: _selectedHoliday(),
+                ),
                 _DaySummaryHeader(
                   dateLabel: data.selectedDateLabel,
                   summaryLabel: data.shiftsSummaryLabel,
@@ -130,12 +169,26 @@ class _MonthHeader extends StatelessWidget {
   final String monthLabel;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
+  final VoidCallback? onThisWeek;
+  final int weekOffset;
 
   const _MonthHeader({
     required this.monthLabel,
     this.onPrevious,
     this.onNext,
+    this.onThisWeek,
+    this.weekOffset = 0,
   });
+
+  /// Web `WeekStepper` label.
+  String get _stepLabel => switch (weekOffset) {
+        0 => 'This week',
+        -1 => 'Last week',
+        1 => 'Next week',
+        final n when n < 0 && n >= -4 => '${-n} weeks ago',
+        final n when n > 0 && n <= 4 => 'In $n weeks',
+        _ => weekOffset < 0 ? '${-weekOffset} weeks ago' : 'In $weekOffset weeks',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -166,7 +219,40 @@ class _MonthHeader extends StatelessWidget {
               rotated: true,
               onTap: onPrevious,
             ),
-            SizedBox(width: ResponsiveHelper.getResponsiveWidth(context, 8)),
+            SizedBox(width: ResponsiveHelper.getResponsiveWidth(context, 6)),
+            // Web WeekStepper: the middle button names the week and jumps
+            // back to this week.
+            InkWell(
+              key: const ValueKey('week-stepper-today'),
+              borderRadius: BorderRadius.circular(
+                ResponsiveHelper.getResponsiveRadius(context, 12),
+              ),
+              onTap: weekOffset == 0 ? null : onThisWeek,
+              child: Container(
+                height: buttonSize,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceWhite,
+                  borderRadius: BorderRadius.circular(
+                    ResponsiveHelper.getResponsiveRadius(context, 12),
+                  ),
+                  border: Border.all(color: AppColors.cardBorder, width: 1),
+                ),
+                child: Text(
+                  _stepLabel,
+                  style: TextStyle(
+                    fontFamily: 'Outfit',
+                    fontWeight: FontWeight.w600,
+                    fontSize: ResponsiveHelper.getResponsiveFontSize(context, 12.5),
+                    color: weekOffset == 0
+                        ? AppColors.textHeading
+                        : AppColors.secondaryTeal,
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(width: ResponsiveHelper.getResponsiveWidth(context, 6)),
             _MonthNavButton(
               size: buttonSize,
               rotated: false,
@@ -226,8 +312,13 @@ class _MonthNavButton extends StatelessWidget {
 class _WeekStrip extends StatelessWidget {
   final List<CalendarDay> days;
   final ValueChanged<CalendarDay>? onDaySelected;
+  final String? Function(DateTime date)? holidayOf;
 
-  const _WeekStrip({required this.days, this.onDaySelected});
+  const _WeekStrip({
+    required this.days,
+    this.onDaySelected,
+    this.holidayOf,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -256,6 +347,7 @@ class _WeekStrip extends StatelessWidget {
           Expanded(
             child: _DayCell(
               day: day,
+              isHoliday: holidayOf?.call(day.date) != null,
               onTap: onDaySelected == null ? null : () => onDaySelected!(day),
             ),
           ),
@@ -267,8 +359,9 @@ class _WeekStrip extends StatelessWidget {
 class _DayCell extends StatelessWidget {
   final CalendarDay day;
   final VoidCallback? onTap;
+  final bool isHoliday;
 
-  const _DayCell({required this.day, this.onTap});
+  const _DayCell({required this.day, this.onTap, this.isHoliday = false});
 
   @override
   Widget build(BuildContext context) {
@@ -282,9 +375,11 @@ class _DayCell extends StatelessWidget {
 
     final dayNumberColor = isSelected
         ? Colors.white
-        : isIndicator
-            ? AppColors.secondaryTeal
-            : AppColors.textHeading;
+        : isHoliday
+            ? AppColors.urgentAmber
+            : isIndicator
+                ? AppColors.secondaryTeal
+                : AppColors.textHeading;
 
     final verticalPad = ResponsiveHelper.getResponsiveHeight(context, 10);
     final horizontalPad = ResponsiveHelper.getResponsiveWidth(context, 8);
@@ -344,10 +439,12 @@ class _DayCell extends StatelessWidget {
           SizedBox(
             height: indicatorSlot,
             width: indicatorSlot,
-            child: isIndicator
-                ? const DecoratedBox(
+            child: isIndicator || isHoliday
+                ? DecoratedBox(
                     decoration: BoxDecoration(
-                      color: AppColors.secondaryTeal,
+                      color: isHoliday && !isIndicator
+                          ? AppColors.urgentAmber
+                          : AppColors.secondaryTeal,
                       shape: BoxShape.circle,
                     ),
                   )
@@ -362,6 +459,51 @@ class _DayCell extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 // Day summary header
 // ─────────────────────────────────────────────────────────────────────────────
+
+class _HolidayBanner extends StatelessWidget {
+  final String? name;
+
+  const _HolidayBanner({required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = name;
+    if (label == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.urgentBackgroundSoft,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.celebration_outlined,
+                size: 16,
+                color: AppColors.urgentAmber,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: AppColors.urgentAmber,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _DaySummaryHeader extends StatelessWidget {
   final String dateLabel;

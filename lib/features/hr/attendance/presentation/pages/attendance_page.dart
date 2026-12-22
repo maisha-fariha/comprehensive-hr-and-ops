@@ -136,9 +136,17 @@ class AttendancePage extends StatelessWidget {
     final open = controller.myOpenAttendance.value;
 
     return [
-      AttendanceWeekButton(
-        label: controller.week.value.label,
-        onTap: () => _pickWeek(context, controller),
+      // Web: Day / Week / Month, then the range with previous / next.
+      AttendancePeriodModeSwitch(
+        value: controller.week.value.mode,
+        onChanged: controller.setPeriodMode,
+      ),
+      _gap(context, 10),
+      AttendancePeriodStepper(
+        period: controller.week.value,
+        onPrevious: controller.previousWeek,
+        onNext: controller.nextWeek,
+        onPick: () => _pickWeek(context, controller),
       ),
       _gap(context, 10),
       Row(
@@ -166,6 +174,17 @@ class AttendancePage extends StatelessWidget {
           ),
         ],
       ),
+      // Web shows "Clear filters" only while a filter is set.
+      if (controller.hasActiveFilters)
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            key: const ValueKey('attendance-clear-filters'),
+            onPressed: controller.clearFilters,
+            icon: const Icon(Icons.close_rounded, size: 16),
+            label: const Text('Clear filters'),
+          ),
+        ),
       if (controller.canWrite) ...[
         // Web: Start/End break when clocked in, then Clock in/out.
         if (open != null) ...[
@@ -250,9 +269,9 @@ class AttendancePage extends StatelessWidget {
     BuildContext context,
     AttendanceController controller,
   ) async {
-    final day = await showAttendanceWeekPicker(
+    final day = await showAttendancePeriodPicker(
       context,
-      week: controller.week.value,
+      period: controller.week.value,
     );
     if (day != null) controller.selectWeek(day);
   }
