@@ -268,7 +268,7 @@ class _LoginHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Branding: logo + Care House / Care Platform
+                  // Branding: logo + Caresgrid / Care Platform
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -302,7 +302,7 @@ class _LoginHeader extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Care House',
+                              'Caresgrid',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

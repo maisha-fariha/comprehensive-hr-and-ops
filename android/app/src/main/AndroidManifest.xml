@@ -29,7 +29,7 @@
         android:name="android.permission.READ_MEDIA_AUDIO"
         tools:node="remove" />
     <application
-        android:label="Care House"
+        android:label="Caresgrid"
         android:name=".CaresgridApplication"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

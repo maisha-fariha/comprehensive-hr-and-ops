@@ -1,11 +1,11 @@
 {
-    "name": "Care House",
-    "short_name": "Care House",
+    "name": "Caresgrid",
+    "short_name": "Caresgrid",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Care House",
+    "description": "Caresgrid",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

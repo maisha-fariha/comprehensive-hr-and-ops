@@ -20,7 +20,7 @@ class ComprehensiveHrAndOpsApp extends StatelessWidget {
       minTextAdapt: true,
       builder: (context, child) {
         return GetMaterialApp(
-          title: 'Care House',
+          title: 'Caresgrid',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           initialRoute: Get.find<UserSession>().portalRoute,
