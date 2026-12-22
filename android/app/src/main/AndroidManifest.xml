@@ -14,6 +14,12 @@
         android:maxSdkVersion="28"
         tools:ignore="ScopedStorage"/>
 
+    <!-- Merged from geolocator. Location is only read while the app is open,
+         so no foreground location service is ever started. -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE_LOCATION"
+        tools:node="remove" />
+
     <!-- Drop broad storage/media permissions merged from open_filex.
          App opens PDFs via MediaStore URI / FileProvider, not legacy storage. -->
     <uses-permission
