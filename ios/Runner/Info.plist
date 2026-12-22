@@ -38,7 +38,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>Caresgrid.SAAS</string>
+			<string>caresgrid.saas</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>hrcare</string>

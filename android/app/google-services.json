@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:781940904895:android:8b1b57a9233b26f346c70a",
+        "mobilesdk_app_id": "1:781940904895:android:55b80715a321283a46c70a",
         "android_client_info": {
-          "package_name": "Caresgrid.SAAS"
+          "package_name": "caresgrid.saas"
         }
       },
       "oauth_client": [],

@@ -9,7 +9,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>Caresgrid.SAAS</string>
+	<string>caresgrid.saas</string>
 	<key>PROJECT_ID</key>
 	<string>caresgrid-653d1</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:781940904895:ios:d6e6c6a54ed94b0246c70a</string>
+	<string>1:781940904895:ios:7f8fa87076bccd4346c70a</string>
 </dict>
 </plist>

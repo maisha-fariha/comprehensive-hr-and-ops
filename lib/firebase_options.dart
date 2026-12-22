@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBtoZhI5NcVEA1cXj9IGZghLg_pgR1jr50',
-    appId: '1:781940904895:android:8b1b57a9233b26f346c70a',
+    appId: '1:781940904895:android:55b80715a321283a46c70a',
     messagingSenderId: '781940904895',
     projectId: 'caresgrid-653d1',
     storageBucket: 'caresgrid-653d1.firebasestorage.app',
@@ -59,11 +59,11 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCBsOFFWGll4-Pi67hChg1qw43OoJ5CeMI',
-    appId: '1:781940904895:ios:d6e6c6a54ed94b0246c70a',
+    appId: '1:781940904895:ios:7f8fa87076bccd4346c70a',
     messagingSenderId: '781940904895',
     projectId: 'caresgrid-653d1',
     storageBucket: 'caresgrid-653d1.firebasestorage.app',
-    iosBundleId: 'Caresgrid.SAAS',
+    iosBundleId: 'caresgrid.saas',
   );
 
 }

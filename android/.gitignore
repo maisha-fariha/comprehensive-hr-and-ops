@@ -8,3 +8,6 @@ GeneratedPluginRegistrant.java
 .cxx/
 
 
+
+# Holds the signing password: never commit it.
+key.properties

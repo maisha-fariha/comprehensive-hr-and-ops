@@ -1,4 +1,4 @@
-package Caresgrid.SAAS
+package caresgrid.saas
 
 import android.Manifest
 import android.content.ClipData

@@ -1,4 +1,4 @@
-package Caresgrid.SAAS
+package caresgrid.saas
 
 import android.app.Application
 import android.app.NotificationChannel
