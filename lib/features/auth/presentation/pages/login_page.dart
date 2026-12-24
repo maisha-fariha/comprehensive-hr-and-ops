@@ -4,6 +4,7 @@ import 'package:gems_responsive/gems_responsive.dart';
 import 'package:get/get.dart';
 import 'package:get_it/get_it.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -166,7 +167,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
             SizedBox(height: ResponsiveHelper.getResponsiveHeight(context, 16)),
-            const _HipaaNote(accent: _primaryTeal),
+            const _SecurityNote(accent: _primaryTeal),
             SizedBox(height: ResponsiveHelper.getResponsiveHeight(context, 26)),
             const _AssistanceDivider(),
             SizedBox(height: ResponsiveHelper.getResponsiveHeight(context, 14)),
@@ -811,10 +812,10 @@ class _SignInButton extends StatelessWidget {
   }
 }
 
-class _HipaaNote extends StatelessWidget {
+class _SecurityNote extends StatelessWidget {
   final Color accent;
 
-  const _HipaaNote({required this.accent});
+  const _SecurityNote({required this.accent});
 
   @override
   Widget build(BuildContext context) {
@@ -828,7 +829,7 @@ class _HipaaNote extends StatelessWidget {
         SizedBox(width: ResponsiveHelper.getResponsiveWidth(context, 6)),
         Flexible(
           child: Text(
-            'HIPAA compliant · protected with secure encryption.',
+            'Protected with secure encryption.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Outfit',
@@ -877,31 +878,39 @@ class _SupportRow extends StatelessWidget {
 
   const _SupportRow({required this.accent});
 
+  static final Uri _supportPage = Uri.parse(
+    'https://caresgrid-653d1.web.app/support',
+  );
+
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Text.rich(
-        TextSpan(
-          text: 'Need help? ',
-          style: TextStyle(
-            fontFamily: 'Outfit',
-            fontWeight: FontWeight.w400,
-            fontSize: ResponsiveHelper.getResponsiveFontSize(context, 13),
-            color: const Color(0xFF3A4B60),
-          ),
-          children: [
-            TextSpan(
-              text: 'Contact Support',
-              style: TextStyle(
-                fontFamily: 'Outfit',
-                fontWeight: FontWeight.w700,
-                fontSize: ResponsiveHelper.getResponsiveFontSize(context, 13),
-                color: accent,
-              ),
+      child: TextButton(
+        onPressed: () =>
+            launchUrl(_supportPage, mode: LaunchMode.externalApplication),
+        child: Text.rich(
+          TextSpan(
+            text: 'Need help? ',
+            style: TextStyle(
+              fontFamily: 'Outfit',
+              fontWeight: FontWeight.w400,
+              fontSize: ResponsiveHelper.getResponsiveFontSize(context, 13),
+              color: const Color(0xFF3A4B60),
             ),
-          ],
+            children: [
+              TextSpan(
+                text: 'Contact Support',
+                style: TextStyle(
+                  fontFamily: 'Outfit',
+                  fontWeight: FontWeight.w700,
+                  fontSize: ResponsiveHelper.getResponsiveFontSize(context, 13),
+                  color: accent,
+                ),
+              ),
+            ],
+          ),
+          textAlign: TextAlign.center,
         ),
-        textAlign: TextAlign.center,
       ),
     );
   }
@@ -910,17 +919,26 @@ class _SupportRow extends StatelessWidget {
 class _LegalRow extends StatelessWidget {
   const _LegalRow();
 
+  static final Uri _privacyPolicy = Uri.parse(
+    'https://caresgrid-653d1.web.app/privacy-policy',
+  );
+
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Text(
-        'Privacy Policy · Terms of Service',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontFamily: 'Outfit',
-          fontWeight: FontWeight.w400,
-          fontSize: ResponsiveHelper.getResponsiveFontSize(context, 11),
-          color: const Color(0xFF8A97A8),
+      child: TextButton(
+        onPressed: () =>
+            launchUrl(_privacyPolicy, mode: LaunchMode.externalApplication),
+        child: Text(
+          'Privacy Policy',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: 'Outfit',
+            fontWeight: FontWeight.w400,
+            fontSize: ResponsiveHelper.getResponsiveFontSize(context, 11),
+            color: const Color(0xFF8A97A8),
+            decoration: TextDecoration.underline,
+          ),
         ),
       ),
     );

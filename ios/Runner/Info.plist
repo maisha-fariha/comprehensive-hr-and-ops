@@ -5,11 +5,13 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your location is recorded with each clock-in and clock-out.</string>
+	<string>Your location is recorded when you clock in or out or send an emergency alert, and can be used to set a care home's location.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Your location is recorded when you clock in or out or send an emergency alert, and can be used to set a care home's location.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>A photo is kept as evidence of who clocked in and when.</string>
+	<string>The camera is used for clock-in and clock-out photos, and for photos you attach to records and messages.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a photo to attach to attendance records.</string>
+	<string>Choose photos to attach to attendance records, messages and other records.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

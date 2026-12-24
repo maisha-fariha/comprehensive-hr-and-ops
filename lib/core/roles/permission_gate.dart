@@ -23,6 +23,8 @@ class PermissionGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Nothing to watch: an Obx that reads no observable throws (red screen).
+    if (anyOf.isEmpty || !Get.isRegistered<UserSession>()) return builder();
     return Obx(() {
       if (_allowed()) return builder();
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -34,11 +36,7 @@ class PermissionGate extends StatelessWidget {
     });
   }
 
-  bool _allowed() {
-    if (anyOf.isEmpty) return true;
-    if (!Get.isRegistered<UserSession>()) return true;
-    return Get.find<UserSession>().canAny(anyOf);
-  }
+  bool _allowed() => Get.find<UserSession>().canAny(anyOf);
 }
 
 void openPermittedPage({
