@@ -40,6 +40,10 @@ class AppApiClient implements OutboxTransport {
   /// Wired from auth DI after [AuthRepository] is registered.
   Future<bool> Function()? tokenRefresher;
 
+  /// Asked before every `/ai/*` write, which sends data to the outside AI
+  /// provider. Nothing is sent when it answers false. Wired at startup.
+  Future<bool> Function()? aiConsent;
+
   /// Soft refresh when access is about to expire — runs before the request
   /// so background polls never hit the API with an expired JWT (401).
   /// Must not force-refresh; a still-valid token should no-op.
@@ -227,16 +231,30 @@ class AppApiClient implements OutboxTransport {
     bool silent = false,
     bool allowQueue = true,
     bool allowTokenRefresh = true,
-  }) =>
-      _post(
-        path,
-        data: data,
-        query: query,
-        includeTenant: includeTenant,
-        silent: silent,
-        allowQueue: allowQueue,
-        allowTokenRefresh: allowTokenRefresh,
-      );
+  }) {
+    Future<Result<dynamic>> send() => _post(
+          path,
+          data: data,
+          query: query,
+          includeTenant: includeTenant,
+          silent: silent,
+          allowQueue: allowQueue,
+          allowTokenRefresh: allowTokenRefresh,
+        );
+    final consent = aiConsent;
+    if (consent == null || !path.startsWith('/ai/')) return send();
+    return consent().then(
+      (allowed) => allowed
+          ? send()
+          : Future.value(
+              Result<dynamic>.failure(
+                const ValidationError(
+                  message: 'AI features need your permission. Nothing was sent.',
+                ),
+              ),
+            ),
+    );
+  }
 
   /// A [post] whose `Idempotency-Key` is [idempotencyKey], so a form can
   /// reuse one key across its retries and the server keeps a single record

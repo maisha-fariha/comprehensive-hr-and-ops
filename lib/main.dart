@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:get_it/get_it.dart';
 
 import 'app.dart';
+import 'core/privacy/ai_consent.dart';
 import 'core/config/app_env.dart';
 import 'core/deeplink/app_deep_link_router.dart';
 import 'core/di/service_locator.dart';
@@ -48,6 +49,7 @@ Future<void> main() async {
   );
 
   await OfflineBootstrap.attach();
+  GetIt.instance<AppApiClient>().aiConsent = AiConsent.ensure;
 
   final session = Get.put(UserSession(), permanent: true);
   OfflineBootstrap.watchSession(session);
